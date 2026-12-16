@@ -114,7 +114,7 @@ cards/0007-fix-iso-tp-bound.md
 images/<name>.png
 ```
 
-Columns: `inbox`, `planned`, `todo`, `in-progress`, `verify`, `done`. Blocked is a flag.
+The board shows Plan, Todo, In progress, Verify, and Done. Plan displays cards stored under the legacy `inbox` and `planned` keys together, ordered by their shared `order` values. New Plan cards still use `inbox`; legacy Markdown, API, and CLI keys remain supported. Plan is not approval: the user moves a card to Todo before work can be claimed. Blocked is a flag.
 
 ```md
 ---

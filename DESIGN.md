@@ -26,7 +26,7 @@ glass:
 ## Glass
 - Card detail dialog (modal), over a dimmed backdrop.
 - Header bar: translucent `--bar` fill with the shared blur.
-- Board columns: translucent per-column tint (inbox slate, planned blue, todo amber, in-progress violet, verify rose, done green) with `blur(6px)` over the contour wallpaper. No shadow.
+- Board columns: translucent per-column tint (Plan slate, todo amber, in-progress violet, verify rose, done green) with `blur(6px)` over the contour wallpaper. No shadow.
 - Move popover (`#movePop`, native Popover API, anchored to the card's move button): glass border, 16px radius, shadow and blur, but the fill is 92% opaque (`--g-solid` mixed with transparent). No scrim sits behind it, so it needs near-solid contrast to stay readable over the cards. Its items are flat 44px rows; the current column is disabled and marked "Current".
 - Any future floating toolbar or drag overlay.
 

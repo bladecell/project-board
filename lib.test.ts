@@ -113,6 +113,50 @@ describe("ordering and move", () => {
     expect(orderOf(set, placeCard(set, 1, "todo", 999), "todo")).toEqual([2, 3, 1]);
     expect(placeCard(set, 3, "todo")).toEqual([]);
   });
+  test("backlog placement orders inbox and planned together without changing legacy columns", () => {
+    const mixed = [
+      card({ id: 1, column: "inbox", order: 1 }),
+      card({ id: 2, column: "planned", order: 2 }),
+      card({ id: 3, column: "inbox", order: 3 }),
+    ];
+    const changed = placeCard(mixed, 3, "inbox", 2);
+    const result = mixed.map((c) => changed.find((x) => x.id === c.id) ?? c)
+      .sort((a, b) => a.order - b.order || a.id - b.id);
+    expect(result.map((c) => [c.id, c.column, c.order])).toEqual([
+      [1, "inbox", 1], [3, "inbox", 2], [2, "planned", 3],
+    ]);
+  });
+  test("reordering a legacy Planned card within Backlog retains its storage key", () => {
+    const mixed = [
+      card({ id: 1, column: "inbox", order: 1 }),
+      card({ id: 2, column: "planned", order: 2 }),
+    ];
+    const changed = placeCard(mixed, 2, "planned", 1);
+    expect(changed.find((c) => c.id === 2)).toMatchObject({ column: "planned", order: 1 });
+    const moved = placeCard(mixed, 2, "inbox", 1);
+    expect(moved.find((c) => c.id === 2)).toMatchObject({ column: "inbox", order: 1 });
+  });
+  test("new Backlog cards append after the maximum combined order", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    writeFileSync(join(dir, "cards/0001-high.md"), "---\ncolumn: planned\norder: 9\ntype: task\ntitle: High order\n---\n");
+    const added = createCard(dir, { title: "Next item" }, cli);
+    expect(added).toMatchObject({ column: "inbox", order: 10 });
+  });
+  test("legacy backlog cards load without a read-time rewrite and move relative to either key", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    const legacy = `---\ncolumn: planned\norder: 1\ntype: task\ntitle: Old planned\n---\n\n## History\n- 2026-01-01T00:00:00Z · created · cli\n`;
+    writeFileSync(join(dir, "cards/0001-old-planned.md"), legacy);
+    const before = readFileSync(join(dir, "cards/0001-old-planned.md"), "utf8");
+    const loaded = loadCards(dir);
+    expect(loaded[0]).toMatchObject({ id: 1, column: "planned", history: [{ text: "created" }] });
+    expect(readFileSync(join(dir, "cards/0001-old-planned.md"), "utf8")).toBe(before);
+    const added = createCard(dir, { title: "New backlog item" }, cli);
+    const moved = moveCard(dir, added.id, "inbox", 1, undefined, cli);
+    expect(moved).toMatchObject({ column: "inbox", order: 1, history: [{ text: "created" }] });
+    expect(loadCards(dir).sort((a, b) => a.order - b.order).map((c) => [c.id, c.column, c.order])).toEqual([[2, "inbox", 1], [1, "planned", 2]]);
+  });
   test("unknown card throws", () => {
     expect(() => placeCard(set, 99, "todo")).toThrow();
   });

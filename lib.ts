@@ -152,6 +152,10 @@ export function serializeCard(c: Card): string {
 export const nextId = (cards: Card[]) => cards.reduce((m, c) => Math.max(m, c.id), 0) + 1;
 export const endOrder = (cards: Card[], column: Column) =>
   cards.filter((c) => c.column === column).reduce((m, c) => Math.max(m, c.order), 0) + 1;
+const isBacklog = (column: Column) => column === "inbox" || column === "planned";
+const backlogCards = (cards: Card[]) => cards.filter((c) => isBacklog(c.column))
+  .sort((a, b) => a.order - b.order || columns.indexOf(a.column) - columns.indexOf(b.column) || a.id - b.id);
+const nextBacklogOrder = (cards: Card[]) => backlogCards(cards).reduce((max, c) => Math.max(max, c.order), 0) + 1;
 
 export const sortCards = (cards: Card[]) =>
   [...cards].sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order || a.id - b.id);
@@ -160,13 +164,16 @@ export const sortCards = (cards: Card[]) =>
 export function placeCard(cards: Card[], id: number, column: Column, beforeId: number | null = null): Card[] {
   const moving = cards.find((c) => c.id === id);
   if (!moving) throw new Error(`no card ${id}`);
-  const target = sortCards(cards.filter((c) => c.column === column && c.id !== id));
+  const backlog = isBacklog(column);
+  const target = backlog
+    ? backlogCards(cards).filter((c) => c.id !== id)
+    : sortCards(cards.filter((c) => c.column === column && c.id !== id));
   const at = beforeId === null ? -1 : target.findIndex((c) => c.id === beforeId);
   const next = [...target];
   next.splice(at < 0 ? next.length : at, 0, { ...moving, column });
   return next.flatMap((c, i) => {
     const old = cards.find((o) => o.id === c.id)!;
-    return old.order === i + 1 && old.column === column ? [] : [{ ...c, order: i + 1 }];
+    return old.order === i + 1 && old.column === c.column ? [] : [{ ...c, order: i + 1 }];
   });
 }
 
@@ -366,7 +373,7 @@ export function createCard(dir: string, input: Record<string, unknown>, ctx: Ctx
     created: "", updated: "", history: [], agent: "", agentAt: "",
   }, input);
   if (!base.title) throw new Error("title required");
-  const card = stamp(null, { ...base, file: fileName(id, base.title), order: endOrder(cards, base.column) }, ctx);
+  const card = stamp(null, { ...base, file: fileName(id, base.title), order: isBacklog(base.column) ? nextBacklogOrder(cards) : endOrder(cards, base.column) }, ctx);
   writeCard(dir, card);
   return card;
 }
@@ -375,7 +382,10 @@ export function updateCard(dir: string, id: number, patch: Record<string, unknow
   const cards = loadCards(dir);
   const old = cards.find((c) => c.id === id);
   if (!old) throw new Error(`no card ${id}`);
-  const next = applyPatch(old, patch);
+  let next = applyPatch(old, patch);
+  if (!isBacklog(old.column) && isBacklog(next.column)) {
+    next = { ...next, order: nextBacklogOrder(cards) };
+  }
   const out = stamp(old, next, ctx);
   if (out !== next) writeCard(dir, out);
   return out;
@@ -533,15 +543,15 @@ const end = "<!-- project-board:end -->";
 export const workflowBlock = (rel: string) => `${start}
 ## Board workflow
 Work is tracked on a local kanban board (\`board\` command). Data lives in \`${rel}/\` and is gitignored.
-- Columns: inbox, planned, todo, in-progress, verify, done. Blocked is a flag, not a column.
-- Inbox -> Todo is the user's approval. Build only Todo items.
+- Visible workflow: Plan, Todo, In progress, Verify, Done. Plan combines the legacy inbox and planned card keys; new cards still use inbox storage. Blocked is a flag, not a column.
+- Plan -> Todo is the user's explicit approval. Build only Todo items. The legacy storage keys \`inbox\` and \`planned\` remain accepted by existing commands and files.
 - At the start of each session run \`board list todo\` and \`board list in-progress\`.
 - \`board start <id>\` moves a todo card to in-progress and marks you as working on it; use it (or \`claim_card\`) before doing any work. When done, move it to verify with \`board move <id> verify --notes "what ran + result" --steps "- [ ] check one\\n- [ ] check two"\` and run \`board stop <id>\`. Notes are for what you ran and the result; anything the user should check by hand goes in How to verify as \`- [ ]\` lines (\`--steps\`).
 - Only the user moves cards to done.
 - If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`add_card\`, \`release_card\`); agents cannot move cards to todo, planned or done.
 - Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items.
 - Always set \`type\`, \`phase\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. Reuse the phase and lane names already on the board (\`board list\`). Keep cards without a phase to a minimum; use none only for genuinely cross-cutting items.
-- Plan to cards: when a plan or phase is written or changed, every step that has no card gets one in inbox right away (\`board add "title" --task <plan id> --phase <phase> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user approves by moving cards to todo. Before starting a phase, check \`board list\` for steps that are missing.
+- Plan to cards: when a plan or phase is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --phase <phase> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting a phase, check \`board list\` for steps that are missing.
 - Questions go on the board, not in chat. When you need a choice from the user (design option, library, scope, an open \`D#\` decision), do not ask in prose and do not guess. Create a question card with the MCP \`add_card\`: \`type\` decision, \`options\` (2 to 12 short labels, each \`"Label :: one-line reason"\`), \`recommended\` (your pick), \`multi: true\` when several can apply, and enough context in \`description\`. Never leave the choices only in the title or description: they must be \`options\`, so the user gets radio buttons or checkboxes. One card per topic, not per question: when a task or plan raises several decisions at once (for one feature: a protocol detail, a UI label, a timeout, a limit), create ONE decision card with \`questions\` (a list of \`{tab, text, options, multi, recommended}\`, one entry per decision) instead of \`options\`. The board shows each as a tab named by \`tab\` (1 to 3 words) and the user answers them together. Separate decision cards are only for decisions about unrelated work. Collect the questions first, then create the card once. Then continue with unblocked work. The user answers in the board and the card moves to done; read the answer with \`board_show\` (CLI: \`board show <id>\`, Answer section) before building on it, and record it in the project's decision log. Without MCP: \`board add "question" --type decision --option "A :: why" --option "B :: why" --recommended A\` (add \`--multi\` for pick-several). A decision without options or questions is refused.
 ${end}
 `;
