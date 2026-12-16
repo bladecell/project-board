@@ -169,6 +169,16 @@ describe("start moves cards", () => {
   });
 });
 
+test("tick ticks How to verify steps by number or text", () => {
+  const id = board("add", "Tickme").match(/^0*(\d+)/)![1];
+  board("move", id, "verify", "--steps", "- [ ] one\n- [ ] two");
+  expect(board("tick", id, "2").length).toBeGreaterThan(0);
+  expect(board("show", id)).toContain("- [ ] one\n- [x] two");
+  board("tick", id, "one");
+  expect(board("show", id)).toContain("- [x] one\n- [x] two");
+  expect(board("show", id)).toContain("verify steps ticked: 1");
+});
+
 test("add --topic stores the topic; a status is refused", () => {
   const add = (...a: string[]) => Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, "add", "Mode 06", "--type", "task", "--task", "J1979.6", "--lane", "fw", ...a]);
   const ok = add("--topic", "J1979");

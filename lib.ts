@@ -208,6 +208,31 @@ export function setSteps(dir: string, id: number, steps: string, ctx: Ctx): Card
   return out;
 }
 
+const boxRe = /^([ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\]([ \t]*)(.*)$/;
+
+// Ticks How to verify boxes picked by number (1-based, in order of the tick boxes) or by exact step text. All or nothing.
+export function tickSteps(c: Card, picks: (number | string)[]): { card: Card; ticked: number[] } {
+  const lines = c.howToVerify.split("\n");
+  const boxes = lines.flatMap((l, i) => (boxRe.test(l) ? [i] : []));
+  const nums = picks.map((p) => {
+    const n = typeof p === "number" ? p : boxes.findIndex((i) => lines[i].match(boxRe)![4].trim() === p.trim()) + 1;
+    if (!Number.isInteger(n) || n < 1 || n > boxes.length) throw new Error(`no How to verify step ${typeof p === "number" ? p : `"${p}"`} on card ${c.id} (it has ${boxes.length})`);
+    return n;
+  });
+  for (const n of nums) lines[boxes[n - 1]] = lines[boxes[n - 1]].replace(boxRe, "$1[x]$3$4");
+  return { card: { ...c, howToVerify: lines.join("\n") }, ticked: [...new Set(nums)].sort((a, b) => a - b) };
+}
+
+export function setTicks(dir: string, id: number, picks: (number | string)[], ctx: Ctx): Card {
+  const old = loadCards(dir).find((c) => c.id === id);
+  if (!old) throw new Error(`no card ${id}`);
+  const { card, ticked } = tickSteps(old, picks);
+  if (card.howToVerify === old.howToVerify) return old;
+  const out = stamp(old, card, ctx, [`verify steps ticked: ${ticked.join(", ")}`]);
+  writeCard(dir, out);
+  return out;
+}
+
 const str = (v: unknown, name: string, max: number) => {
   if (typeof v !== "string") throw new Error(`${name} must be a string`);
   if (v.length > max) throw new Error(`${name} too long`);
@@ -552,7 +577,8 @@ Work is tracked on a local kanban board (\`board\` command). Data lives in \`${r
 - At the start of each session run \`board list todo\` and \`board list in-progress\`.
 - \`board start <id>\` moves a todo card to in-progress and marks you as working on it; use it (or \`claim_card\`) before doing any work. When done, move it to verify with \`board move <id> verify --notes "what ran + result" --steps "- [ ] check one\\n- [ ] check two"\` and run \`board stop <id>\`. Notes are for what you ran and the result; anything the user should check by hand goes in How to verify as \`- [ ]\` lines (\`--steps\`).
 - Only the user moves cards to done.
-- If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`add_card\`, \`release_card\`); agents cannot move cards to todo, planned or done.
+- When you verify a card, tick each How to verify step whose whole check you ran and saw pass on the current build (\`tick_how_to_verify\`, or \`board tick <id> <step number>...\`). Leave a step unticked if any part is unrun, blocked, reused from an older build or needs the user's judgement; a step naming the device, a car, a phone or a real browser is not met by emulation or a local render. Say in the verify note what each tick rests on. Ticking never moves the card.
+- If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`tick_how_to_verify\`, \`add_card\`, \`release_card\`); agents cannot move cards to todo, planned or done.
 - Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items.
 - Always set \`type\`, \`topic\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. The topic is the feature or area the card belongs to (\`J1979\`, \`OTA\`, \`Recorder\`); it groups cards on the board and has no order. Reuse a topic already on the board (\`board list\`) when the work belongs to it; new feature work gets a new topic named after the feature, and the task id starts with it (\`J1979.5\`). A topic is never a status (\`Backlog\`, \`Todo\`, \`Later\`): unscheduled work is simply a card in Plan. Leave the topic empty only for one-off items that fit no topic. The lane is the code area (firmware, frontend).
 - Plan to cards: when a plan is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --topic <topic> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting planned work, check \`board list\` for steps that are missing.

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
-  appendNotes, boardDir, statusTopic, topicHint, cleanOptions, cleanQuestions, optLabel, claimCard, setSteps, createCard, hasBoard, isAgentLive, loadCards, moveCard, sortCards, startAgent, stopAgent, touchAgents, types, updateCard,
+  appendNotes, boardDir, statusTopic, topicHint, cleanOptions, cleanQuestions, optLabel, claimCard, setSteps, setTicks, createCard, hasBoard, isAgentLive, loadCards, moveCard, sortCards, startAgent, stopAgent, touchAgents, types, updateCard,
   type Card, type Ctx,
 } from "./lib";
 
@@ -27,6 +27,7 @@ const tools = [
   { name: "next_card", description: "Top card in todo that no live agent holds.", inputSchema: obj({}) },
   { name: "claim_card", description: "Take a card from todo, in-progress or verify (rework): moves it to in-progress and marks this agent as working on it.", inputSchema: obj({ id: idProp }, ["id"]) },
   { name: "move_to_verify", description: "Move an in-progress card to verify. Verify notes (what ran and the result) are required. Optional howToVerify: manual checks for the user as `- [ ]` lines, one per check (appended, never replaces). Clears the agent marker.", inputSchema: obj({ id: idProp, notes: { type: "string", maxLength: caps.notes }, howToVerify: { type: "string", maxLength: caps.steps } }, ["id", "notes"]) },
+  { name: "tick_how_to_verify", description: "Tick How to verify steps on an in-progress or verify card after you ran the whole check and saw it pass on the current build. Pick steps by number (1-based, in order of the tick boxes in How to verify, as board_show shows them) or by exact step text. Never edits step text, never unticks, never moves the card. Leave a step unticked if any part is unrun, blocked or needs the user; say in add_note what each tick rests on.", inputSchema: obj({ id: idProp, steps: { type: "array", minItems: 1, maxItems: 100, items: { type: ["integer", "string"] } } }, ["id", "steps"]) },
   { name: "set_how_to_verify", description: "Append manual checks to How to verify as `- [ ]` lines, one per check. Only for in-progress or verify cards. Existing text is kept; steps already present are skipped.", inputSchema: obj({ id: idProp, steps: { type: "string", maxLength: caps.steps } }, ["id", "steps"]) },
   { name: "add_card", description: "Create a card in inbox for the user to triage. To ask the user a question, pass options (2 to 12 short choices; write \"Label :: one-line reason\" to explain a choice) and recommended (the label of the option you suggest) and optionally multi: true for a pick-several question. The card becomes a decision the user answers in the board (type decision without options or questions is refused); it moves to done on answer. Read the result with board_show (the Answer section).", inputSchema: obj({ title: { type: "string", maxLength: caps.title }, description: { type: "string", maxLength: caps.description }, type: { type: "string", enum: [...types] }, taskId: { type: "string", maxLength: 60, description: "Plan step id, e.g. P2.3. Always set." }, topic: { type: "string", maxLength: 60, description: "Feature or area the card belongs to, e.g. J1979 or OTA. Always set; reuse a topic on the board when the work belongs to it, else name the feature. Never a status like Backlog; \"\" for one-off items." }, phase: { type: "string", maxLength: 60, description: "Old name of topic." }, lane: { type: "string", maxLength: 60, description: "Lane name. Always set." }, needsYou: { type: "boolean" }, options: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12, description: "Choices for the user. Makes the card a decision." }, recommended: { type: "string", maxLength: 300, description: "Label of the option you recommend. Must match an option label." }, multi: { type: "boolean", description: "Let the user pick several options (checkboxes) instead of one (radio)." }, questions: { type: "array", maxItems: 10, description: "Several decisions in one card, shown as tabs and answered together: [{tab, text, options, multi, recommended}]. When one task raises several decisions, put them all here in a single card instead of creating one card per decision. Use instead of options.", items: { type: "object", properties: { tab: { type: "string", maxLength: 40, description: "Short tab name, 1 to 3 words, e.g. \"Database\"." }, text: { type: "string", maxLength: 300 }, options: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12 }, multi: { type: "boolean" }, recommended: { type: "string", maxLength: 300 } }, required: ["text"] } } }, ["title", "type", "taskId", "topic", "lane"]) },
   { name: "add_note", description: "Append a line to a card's verify notes.", inputSchema: obj({ id: idProp, text: { type: "string", maxLength: caps.text } }, ["id", "text"]) },
@@ -100,6 +101,17 @@ export function createMcp(root: string, suffix = () => randomBytes(2).toString("
       guardOther(c);
       const out = setSteps(dir, id, steps, ctx());
       return text(out === c ? `no new steps for ${line(out)}` : `steps added to ${line(out)}`, brief(out));
+    },
+    tick_how_to_verify(a) {
+      const id = argId(a);
+      const c = find(id);
+      if (c.column !== "in-progress" && c.column !== "verify") refuse(`card ${id} is in ${c.column}; steps can only be ticked on in-progress or verify cards`);
+      guardOther(c);
+      if (!Array.isArray(a.steps) || !a.steps.length || a.steps.length > 100 || !a.steps.every((s) => Number.isInteger(s) || (typeof s === "string" && s.trim() && s.length <= 1000))) refuse("steps must be a non-empty list of step numbers or exact step texts");
+      try {
+        const out = setTicks(dir, id, a.steps as (number | string)[], ctx());
+        return text(out.howToVerify === c.howToVerify ? `already ticked: ${line(out)}` : `ticked on ${line(out)}`, brief(out));
+      } catch (e) { return refuse((e as Error).message); }
     },
     add_card(a) {
       const title = argStr(a, "title", caps.title);

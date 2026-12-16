@@ -58,6 +58,7 @@ describe("buildPrompt", () => {
     expect(p).toContain("add_note");
     expect(p).toContain("report the result in chat");
     expect(p).toContain("Do not claim the card");
-    expect(p).not.toContain("How to verify");
+    expect(p).toContain("Tick each How to verify step whose whole check you ran and saw pass on the current build (tick_how_to_verify, or `board tick 5 <step number>`)");
+    expect(p).toContain("edit step text");
   });
 });

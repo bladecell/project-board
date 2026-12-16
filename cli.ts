@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { basename, dirname, join, resolve } from "node:path";
 import {
-  boardDir, cleanOptions, optLabel, boardRel, columns, statusTopic, topicHint, convertSubtasks, createCard, claimCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types,
+  boardDir, cleanOptions, optLabel, boardRel, columns, statusTopic, setTicks, topicHint, convertSubtasks, createCard, claimCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types,
   type Card,
 } from "./lib";
 import { getCommits, linkCommits } from "./commits";
@@ -19,6 +19,7 @@ board add "title" --type bug|feature|task|decision --task J1979.5 --topic J1979 
                            decisions: --option "A :: why" --option "B :: why" [--recommended A] [--multi]
 board move <id> <column> [--notes "what ran + result"] [--steps "- [ ] check one\n- [ ] check two"]
 board steps <id> [--steps "..."]  append manual checks to How to verify (or pipe them on stdin)
+board tick <id> <n|text>...  tick How to verify steps by number (1-based) or exact text
 board list [column]        one line per card (done is hidden unless asked for)
 board show <id>
 board start <id> [--session label]  move a todo (or verify) card to in-progress and mark an agent as working on it
@@ -125,6 +126,10 @@ try {
     const steps = values.steps ?? (process.stdin.isTTY ? "" : (await Bun.stdin.text()).slice(0, 100_000));
     if (!steps.trim()) fail('usage: board steps <id> --steps "- [ ] a\\n- [ ] b"  (or pipe steps on stdin)');
     console.log(line(setSteps(need(), id, steps, { by: "cli" })));
+  } else if (cmd === "tick") {
+    const id = cardId(args[0]);
+    if (args.length < 2) fail("usage: board tick <id> <step number or exact text>...");
+    console.log(line(setTicks(need(), id, args.slice(1).map((a) => (/^\d+$/.test(a) ? Number(a) : a)), { by: "cli" })));
   } else if (cmd === "prompt") {
     const id = cardId(args[0]);
     console.log(buildPrompt(loadCards(need()).find((x) => x.id === id) ?? fail(`no card ${id}`)));

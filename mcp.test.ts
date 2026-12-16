@@ -56,7 +56,7 @@ describe("protocol", () => {
   });
   test("tools/list names the nine tools with object schemas", () => {
     const tools = rpc(createMcp(root), "tools/list").result.tools;
-    expect(tools.map((t: any) => t.name).sort()).toEqual(["add_card", "add_note", "board_list", "board_show", "claim_card", "move_to_verify", "next_card", "release_card", "set_how_to_verify"]);
+    expect(tools.map((t: any) => t.name).sort()).toEqual(["add_card", "add_note", "board_list", "board_show", "claim_card", "move_to_verify", "next_card", "release_card", "set_how_to_verify", "tick_how_to_verify"]);
     for (const t of tools) expect(t.inputSchema.type).toBe("object");
   });
   test("unknown tool and bad arguments are protocol errors", () => {
@@ -235,6 +235,20 @@ describe("claim parity with board start", () => {
 });
 
 describe("how to verify", () => {
+  test("tick_how_to_verify ticks by number or text on verify and in-progress cards only", () => {
+    const m = hello();
+    const v = mk("v", "verify");
+    writeFileSync(join(dir, "cards", v.file), readFileSync(join(dir, "cards", v.file), "utf8") + "\n## How to verify\n- [ ] a\n- [ ] b\n- [ ] c\n");
+    expect(call(m, "tick_how_to_verify", { id: v.id, steps: [1, "c"] }).isError).toBeUndefined();
+    expect(card(v.id).howToVerify).toBe("- [x] a\n- [ ] b\n- [x] c");
+    expect(card(v.id).column).toBe("verify");
+    expect(card(v.id).history.at(-1)).toMatchObject({ text: "verify steps ticked: 1, 3", by: "mcp:claude-code" });
+    expect(call(m, "tick_how_to_verify", { id: v.id, steps: [1] }).content[0].text).toContain("already ticked");
+    for (const steps of [[9], ["nope"], [], "1", [true]]) expect(call(m, "tick_how_to_verify", { id: v.id, steps }).isError).toBe(true);
+    expect(card(v.id).howToVerify).toBe("- [x] a\n- [ ] b\n- [x] c");
+    const t = mk("t", "todo");
+    expect(call(m, "tick_how_to_verify", { id: t.id, steps: [1] }).isError).toBe(true);
+  });
   test("set_how_to_verify appends deduped steps in in-progress and verify only", () => {
     const m = hello();
     const c = mk("s", "in-progress");

@@ -19,6 +19,7 @@ board                           # start the web board on http://127.0.0.1:4747
 board add "title" --type bug --task J1979.5 --topic J1979 --lane fw --needs-you [--column todo] [--blocked]
 board move 7 verify --notes "ran tests, all green" --steps "- [ ] flash and watch the log"
 board steps 7 --steps "- [ ] one\n- [ ] two"   # append to How to verify (or pipe on stdin); duplicates skipped
+board tick 7 1 3                # tick How to verify steps by number (1-based) or exact text
 board list [column]             # one line per card; done is hidden unless named
 board show 7
 board start 7 [--session label] # todo (or verify) -> in-progress, and mark an agent as working on it; inbox/planned/done refused
@@ -83,7 +84,7 @@ It merges into existing files: other servers, keys, key order and other hooks ar
 
 Manual checks go in How to verify as `- [ ]` lines, never in the verify notes (notes are what the agent ran and the result): `move_to_verify` takes an optional `howToVerify`, and `set_how_to_verify` appends steps to in-progress or verify cards (never deletes existing text, skips duplicates). Squeezed-together `- [ ]` items are split one per line, and notes keep their line breaks.
 
-Tools: `board_list`, `board_show`, `next_card` (top todo card no live agent holds), `claim_card` (todo or in-progress to in-progress, sets the agent marker; refused if another live agent holds it), `move_to_verify` (in-progress to verify, notes required, clears the marker), `add_card` (inbox only; with `options` it asks the user a question, see below), `add_note` (appends to verify notes), `release_card`. Rules enforced in the server: agents never move cards to done, planned or todo, never move a card out of inbox, cannot delete, and cannot edit title, type, topic, lane or flags of existing cards. History lines are tagged `mcp:<client name>`. Every tool call refreshes the heartbeat of the cards this server holds, so the live indicator works without hooks. `board init` writes the workflow block to AGENTS.md (opencode reads it) as well as CLAUDE.md.
+Tools: `board_list`, `board_show`, `next_card` (top todo card no live agent holds), `claim_card` (todo or in-progress to in-progress, sets the agent marker; refused if another live agent holds it), `move_to_verify` (in-progress to verify, notes required, clears the marker), `add_card` (inbox only; with `options` it asks the user a question, see below), `add_note` (appends to verify notes), `tick_how_to_verify` (ticks steps on in-progress or verify cards by number or exact text; never edits text, unticks or moves the card; an unknown step refuses the whole call; history line "verify steps ticked: 1, 3"), `release_card`. Rules enforced in the server: agents never move cards to done, planned or todo, never move a card out of inbox, cannot delete, and cannot edit title, type, topic, lane or flags of existing cards. History lines are tagged `mcp:<client name>`. Every tool call refreshes the heartbeat of the cards this server holds, so the live indicator works without hooks. `board init` writes the workflow block to AGENTS.md (opencode reads it) as well as CLAUDE.md.
 
 Custom channel/push notifications are Claude Code only and are not implemented.
 

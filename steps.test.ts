@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { splitInlineTasks, renderMarkdown, countTasks } from "./public/markdown.js";
-import { addSteps, appendNotes, boardDir, createCard, initBoard, loadCards, moveCard, parseCard, serializeCard, setSteps, normalizeSteps } from "./lib";
+import { addSteps, tickSteps, appendNotes, boardDir, createCard, initBoard, loadCards, moveCard, parseCard, serializeCard, setSteps, normalizeSteps } from "./lib";
 
 const scratch = tmpdir();
 const flat = "Not viewed in a browser. - [ ] Phone: layout fits - [ ] Desktop: columns align - [x] New dashboard loads";
@@ -26,6 +26,20 @@ describe("splitInlineTasks", () => {
     expect(splitInlineTasks(ok)).toBe(ok);
     expect(splitInlineTasks("a - b - [c]")).toBe("a - b - [c]");
     expect(splitInlineTasks("")).toBe("");
+  });
+});
+
+describe("tickSteps", () => {
+  const base = parseCard("0001-a.md", "---\ntitle: a\n---\n\n## How to verify\nuser text\n- [ ] flash it\n- [x] watch the log\n  * [ ]  nested check\n1. [ ] numbered\n")!;
+  test("ticks by 1-based number and by exact text, keeps the rest unchanged", () => {
+    const { card, ticked } = tickSteps(base, [1, "nested check", 4, 1]);
+    expect(card.howToVerify).toBe("user text\n- [x] flash it\n- [x] watch the log\n  * [x]  nested check\n1. [x] numbered");
+    expect(ticked).toEqual([1, 3, 4]);
+  });
+  test("an unknown step refuses the whole call", () => {
+    expect(() => tickSteps(base, [1, 5])).toThrow("no How to verify step 5 on card 1 (it has 4)");
+    expect(() => tickSteps(base, ["flash"])).toThrow('"flash"');
+    expect(() => tickSteps(base, [0])).toThrow();
   });
 });
 
