@@ -606,8 +606,8 @@ function cardEl(c) {
   const open = h("button", { type: "button", className: "card-open", textContent: c.title, ariaLabel: `Open card ${c.id}: ${c.title}` });
   open.dataset.act = "open";
   const acts = h("div", { className: "card-acts" });
-  if (c.column !== "done" && c.column !== "verify") {
-    const b = h("button", { type: "button", className: "card-act", title: c.column === "todo" || c.column === "in-progress" ? "Copy prompt for an agent" : "Copy investigate prompt (card not approved)", ariaLabel: `Copy prompt for card ${c.id}` }, copyIcon());
+  if (c.column !== "done") {
+    const b = h("button", { type: "button", className: "card-act", title: c.column === "verify" ? "Copy verification prompt" : c.column === "todo" || c.column === "in-progress" ? "Copy prompt for an agent" : "Copy investigate prompt (card not approved)", ariaLabel: c.column === "verify" ? `Copy verification prompt for card ${c.id}` : `Copy prompt for card ${c.id}` }, copyIcon());
     b.onclick = () => copyPrompt(c);
     b.dataset.act = "copy";
     acts.append(b);
@@ -695,6 +695,7 @@ function openCard(id, edit = false) {
   if (c.type === "decision" && !edit) return openAsk(c);
   openId = id;
   openerId = id;
+  $("#copyPrompt").textContent = c.column === "verify" ? "Copy verification prompt" : "Copy prompt";
   $("#dlgTitle").textContent = `Card #${id}`;
   $("#dlgHeading").textContent = `Card #${id}: ${c.title}`;
   for (const k of ["title", "column", "type", "taskId", "phase", "lane", "description", "verifyNotes", "howToVerify"]) form[k].value = c[k];

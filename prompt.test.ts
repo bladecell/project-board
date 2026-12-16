@@ -48,4 +48,16 @@ describe("buildPrompt", () => {
   test("todo and in-progress get the work prompt", () => {
     for (const column of ["todo", "in-progress"]) expect(buildPrompt({ id: 5, title: "x", column }).startsWith('Work on board card #5: "x".')).toBe(true);
   });
+  test("verify gets a bounded verification prompt", () => {
+    const p = buildPrompt({ id: 5, title: "x", column: "verify" });
+    expect(p).toContain("Verify board card #5");
+    expect(p).toContain("run the checks you can");
+    expect(p).toContain("only if it applies to the current build");
+    expect(p).toContain("what passed, failed, or is blocked");
+    expect(p).toContain("plus exact remaining human actions");
+    expect(p).toContain("add_note");
+    expect(p).toContain("report the result in chat");
+    expect(p).toContain("Do not claim the card");
+    expect(p).not.toContain("How to verify");
+  });
 });
