@@ -169,6 +169,17 @@ describe("start moves cards", () => {
   });
 });
 
+test("add --topic stores the topic; a status is refused", () => {
+  const add = (...a: string[]) => Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, "add", "Mode 06", "--type", "task", "--task", "J1979.6", "--lane", "fw", ...a]);
+  const ok = add("--topic", "J1979");
+  expect(ok.exitCode).toBe(0);
+  expect(board("show", ok.stdout.toString().match(/^0*(\d+)/)![1])).toContain("phase: J1979");
+  const bad = add("--topic", "Backlog");
+  expect(bad.exitCode).not.toBe(0);
+  expect(bad.stderr.toString()).toContain("not a status");
+  expect(add().stderr.toString()).toContain("--topic");
+});
+
 test("add --type decision needs --option choices", () => {
   const add = (...a: string[]) => Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, "add", "Which db?", "--type", "decision", "--task", "", "--phase", "", "--lane", "", ...a]);
   const bare = add();

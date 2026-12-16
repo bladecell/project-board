@@ -285,6 +285,10 @@ export function applyPatch(c: Card, p: Record<string, unknown>): Card {
   return out;
 }
 
+// A topic is what the card is about (J1979, OTA, UI), never a status: the column already says that.
+export const statusTopic = (t: string) => /^(backlog|inbox|plan|planned|todo|to-do|in[- ]progress|verify|done|later|someday)$/i.test(t.trim());
+export const topicHint = 'topic is the feature or area the card belongs to (e.g. "J1979", "OTA"), not a status like "Backlog"; leave it empty for work that fits no topic';
+
 const material = ["column", "type", "taskId", "phase", "lane", "needsYou", "blocked", "title", "description", "verifyNotes", "howToVerify"] as const;
 const none = (v: string) => v || "(none)";
 // ticking a checkbox is not a notes edit: compare with every task mark normalised
@@ -303,7 +307,7 @@ function diffEvents(a: Card, b: Card): string[] {
   }
   if (a.type !== b.type) ev.push(`type ${a.type} → ${b.type}`);
   for (const k of ["title", "phase", "taskId", "lane"] as const) {
-    if (a[k] !== b[k]) ev.push(`${k} ${none(a[k])} → ${none(b[k])}`);
+    if (a[k] !== b[k]) ev.push(`${k === "phase" ? "topic" : k} ${none(a[k])} → ${none(b[k])}`);
   }
   if (untick(a.verifyNotes) !== untick(b.verifyNotes)) ev.push("verify notes updated");
   if (a.options.join("\n") !== b.options.join("\n") || a.multi !== b.multi || a.recommended !== b.recommended || JSON.stringify(a.questions) !== JSON.stringify(b.questions)) ev.push("options updated");
@@ -550,8 +554,8 @@ Work is tracked on a local kanban board (\`board\` command). Data lives in \`${r
 - Only the user moves cards to done.
 - If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`add_card\`, \`release_card\`); agents cannot move cards to todo, planned or done.
 - Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items.
-- Always set \`type\`, \`phase\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. Reuse the phase and lane names already on the board (\`board list\`). Keep cards without a phase to a minimum; use none only for genuinely cross-cutting items.
-- Plan to cards: when a plan or phase is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --phase <phase> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting a phase, check \`board list\` for steps that are missing.
+- Always set \`type\`, \`topic\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. The topic is the feature or area the card belongs to (\`J1979\`, \`OTA\`, \`Recorder\`); it groups cards on the board and has no order. Reuse a topic already on the board (\`board list\`) when the work belongs to it; new feature work gets a new topic named after the feature, and the task id starts with it (\`J1979.5\`). A topic is never a status (\`Backlog\`, \`Todo\`, \`Later\`): unscheduled work is simply a card in Plan. Leave the topic empty only for one-off items that fit no topic. The lane is the code area (firmware, frontend).
+- Plan to cards: when a plan is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --topic <topic> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting planned work, check \`board list\` for steps that are missing.
 - Questions go on the board, not in chat. When you need a choice from the user (design option, library, scope, an open \`D#\` decision), do not ask in prose and do not guess. Create a question card with the MCP \`add_card\`: \`type\` decision, \`options\` (2 to 12 short labels, each \`"Label :: one-line reason"\`), \`recommended\` (your pick), \`multi: true\` when several can apply, and enough context in \`description\`. Never leave the choices only in the title or description: they must be \`options\`, so the user gets radio buttons or checkboxes. One card per topic, not per question: when a task or plan raises several decisions at once (for one feature: a protocol detail, a UI label, a timeout, a limit), create ONE decision card with \`questions\` (a list of \`{tab, text, options, multi, recommended}\`, one entry per decision) instead of \`options\`. The board shows each as a tab named by \`tab\` (1 to 3 words) and the user answers them together. Separate decision cards are only for decisions about unrelated work. Collect the questions first, then create the card once. Then continue with unblocked work. The user answers in the board and the card moves to done; read the answer with \`board_show\` (CLI: \`board show <id>\`, Answer section) before building on it, and record it in the project's decision log. Without MCP: \`board add "question" --type decision --option "A :: why" --option "B :: why" --recommended A\` (add \`--multi\` for pick-several). A decision without options or questions is refused.
 ${end}
 `;

@@ -303,7 +303,7 @@ describe("timestamps and history", () => {
     const t = texts(get(dir));
     expect(t).toEqual([
       "created", "needs you set", "blocked set", "needs you cleared", "blocked cleared", "type task → bug", "title a → b",
-      "phase P1 → P2", "taskId (none) → T1", "lane (none) → fw", "verify notes updated", "moved inbox → todo",
+      "topic P1 → P2", "taskId (none) → T1", "lane (none) → fw", "verify notes updated", "moved inbox → todo",
     ]);
     expect(t.join("\n")).not.toContain("secret");
   });

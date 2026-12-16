@@ -62,6 +62,20 @@ header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; ju
 #search { flex: 1 1 200px; width: auto; min-width: 0; max-width: 260px; }
 .filters { min-width: 0; }
 header select { width: auto; min-width: 130px; }
+#topics { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: 2px; }
+#topics[hidden] { display: none; }
+.topic { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 12px; font-size: 13px; }
+.topic .tline { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
+.topic .tname { font-weight: 600; }
+.topic .tnum { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+.topic .tbar { display: flex; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.topic .tbar .d { background: var(--t-feature); }
+.topic .tbar .v { background: var(--need-text); opacity: .7; }
+.topic.finished .tname { font-weight: 400; color: var(--muted); }
+.topic[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
+.topic[aria-pressed=true] .tname, .topic[aria-pressed=true] .tnum { color: inherit; }
+.topic[aria-pressed=true] .tbar { background: rgb(255 255 255 / .35); }
+.topic[aria-pressed=true] .tbar .d { background: var(--accent-text); }
 #needs[aria-pressed=true] { background: var(--need-bg); color: var(--need-text); font-weight: 600; }
 #banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: var(--block-bg); color: var(--block-text); }
 #banner[hidden] { display: none; }
@@ -276,10 +290,10 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
   <div class="filters">
     <input id="search" type="search" placeholder="Search cards" aria-label="Search cards" maxlength="100">
     <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">Bugs</option><option value="feature">Features</option><option value="task">Tasks</option><option value="decision">Decisions</option></select>
-    <select id="phase" aria-label="Phase"><option value="">All phases</option></select>
     <button id="needs" type="button" aria-pressed="false">Needs you</button>
     <button id="notify" type="button" aria-pressed="false" hidden title="Desktop notification when a new question arrives">Notify me</button>
   </div>
+  <nav id="topics" aria-label="Topics"></nav>
 </header>
 <div id="banner" role="alert" hidden></div>
 <div id="movePop" popover role="group" aria-labelledby="movePopTitle"><p id="movePopTitle"></p><ul id="moveList"></ul></div>
@@ -312,7 +326,7 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
       <label class="f"><span>Column</span><select name="column"></select></label>
       <label class="f"><span>Type</span><select name="type"></select></label>
       <label class="f"><span>Task id</span><input name="taskId" maxlength="60" placeholder="P2.3"></label>
-      <label class="f"><span>Phase</span><input name="phase" maxlength="60"></label>
+      <label class="f"><span>Topic</span><input name="phase" maxlength="60"></label>
       <label class="f"><span>Lane</span><input name="lane" maxlength="60"></label>
     </div>
     <div class="f" id="optBox" hidden>
@@ -378,7 +392,8 @@ const store = {
 
 let cards = [];
 let columns = Object.keys(labels);
-let phase = store.get("board.phase");
+let topicF = store.get("board.phase"); // "" all, NONE cards without a topic
+const NONE = "\u0000none";
 let typeF = store.get("board.type") || "";
 let addType = ["bug", "feature", "task", "decision"].includes(store.get("board.addType")) ? store.get("board.addType") : "task";
 let needsOnly = false;
@@ -392,7 +407,7 @@ const sorted = (list, col) => {
   return m ? [...list].sort((a, b) => (m === "new" ? -1 : 1) * (Date.parse(a.created || 0) - Date.parse(b.created || 0) || a.id - b.id)) : list;
 };
 let q = "";
-const matches = (c) => (!phase || c.phase === phase) && (!typeF || c.type === typeF) && (!needsOnly || c.needsYou) && (!q || `${c.title} ${c.taskId} ${c.description}`.toLowerCase().includes(q));
+const matches = (c) => (!topicF || (topicF === NONE ? !c.phase : c.phase === topicF)) && (!typeF || c.type === typeF) && (!needsOnly || c.needsYou) && (!q || `${c.title} ${c.taskId} ${c.description}`.toLowerCase().includes(q));
 const columnCards = (col) => {
   const mine = cards.filter((c) => visibleColumn(c.column) === col);
   if (col === "backlog") mine.sort((a, b) => a.order - b.order || (a.column === b.column ? 0 : a.column === "inbox" ? -1 : 1) || a.id - b.id);
@@ -455,28 +470,61 @@ async function load() {
 }
 
 let dragging = false, renderPending = false;
-let phaseKey = "";
+let topicKey = "";
 // Per-column view model: only what a card face shows, so unrelated changes (history, description) leave the DOM alone.
 const colKey = (col) => {
   const mine = columnCards(col);
   const shown = mine.filter(matches).map((c) => [c.id, c.type, c.taskId, c.phase, c.lane, c.title, c.needsYou, c.blocked, c.agent, agentLive(c), c.agent && age(c.agentAt), c.tasksDone, c.tasksTotal, c.commitCount, c.updated, age(c.updated)]);
-  return JSON.stringify([shown, mine.length, composing === col, sortOf(col)]);
+  return JSON.stringify([shown, mine.length, composing === col, sortOf(col), !!topicF]);
 };
 const focusCard = (id, act) => {
   const c = $(`.card[data-id="${id}"]`);
   (c?.querySelector(`[data-act="${act}"]`) ?? c)?.focus();
 };
 
+/* topic strip: progress per topic and the topic filter. Active topics first, finished ones last. */
+function topicStats() {
+  const by = new Map();
+  for (const c of cards) {
+    const k = c.phase || NONE;
+    const t = by.get(k) ?? by.set(k, { key: k, total: 0, n: {}, last: "" }).get(k);
+    const col = visibleColumn(c.column);
+    t.total++;
+    t.n[col] = (t.n[col] ?? 0) + 1;
+    if (c.updated > t.last) t.last = c.updated;
+  }
+  const open = (t) => t.total - (t.n.done ?? 0);
+  return [...by.values()].sort((a, b) => (!open(a) - !open(b)) || (a.key === NONE) - (b.key === NONE) || b.last.localeCompare(a.last) || a.key.localeCompare(b.key));
+}
+const topicName = (k) => (k === NONE ? "No topic" : k);
+function topicBtn(key, name, t) {
+  const done = t.n.done ?? 0, ver = t.n.verify ?? 0;
+  const parts = Object.keys(labels).filter((c) => t.n[c]).map((c) => `${t.n[c]} ${labels[c].toLowerCase()}`).join(", ");
+  const b = h("button", { type: "button", className: `topic${done === t.total ? " finished" : ""}`, title: parts, ariaLabel: `${name}: ${done} of ${t.total} done${parts ? `; ${parts}` : ""}` },
+    h("span", { className: "tline", ariaHidden: "true" }, h("span", { className: "tname", textContent: name }), h("span", { className: "tnum", textContent: `${done}/${t.total}` })),
+    h("span", { className: "tbar", ariaHidden: "true" }, h("i", { className: "d", style: `width:${(100 * done) / (t.total || 1)}%` }), h("i", { className: "v", style: `width:${(100 * ver) / (t.total || 1)}%` })));
+  b.dataset.topic = key;
+  b.setAttribute("aria-pressed", String(topicF === key));
+  return b;
+}
+function renderTopics() {
+  const nav = $("#topics");
+  const stats = topicStats();
+  if (topicF && !stats.some((t) => t.key === topicF)) stats.push({ key: topicF, total: 0, n: {}, last: "" });
+  const key = JSON.stringify([topicF, stats.map((t) => [t.key, t.total, t.n])]);
+  if (key === topicKey) return;
+  topicKey = key;
+  const all = { total: cards.length, n: {} };
+  for (const t of stats) for (const [c, v] of Object.entries(t.n)) all.n[c] = (all.n[c] ?? 0) + v;
+  const had = nav.contains(document.activeElement) ? document.activeElement.dataset.topic : null;
+  nav.replaceChildren(topicBtn("", "All topics", all), ...stats.map((t) => topicBtn(t.key, topicName(t.key), t)));
+  nav.hidden = stats.length < 2 && !topicF;
+  if (had != null) nav.querySelector(`[data-topic="${CSS.escape(had)}"]`)?.focus();
+}
+
 function render() {
   if (dragging) { renderPending = true; return; }
-  const sel = $("#phase");
-  const phases = [...new Set(cards.map((c) => c.phase).filter(Boolean))].sort();
-  if (phase && !phases.includes(phase)) phases.push(phase);
-  if (phases.join("\n") !== phaseKey) {
-    phaseKey = phases.join("\n");
-    sel.replaceChildren(h("option", { value: "", textContent: "All phases" }), ...phases.map((p) => h("option", { value: p, textContent: p })));
-  }
-  sel.value = phase;
+  renderTopics();
   $("#type").value = typeF;
   $("#needs").setAttribute("aria-pressed", String(needsOnly));
   const n = (f) => cards.filter(f).length;
@@ -527,7 +575,7 @@ function composerEl(col) {
     const title = input.value.replace(/\s+/g, " ").trim();
     if (!title) { input.focus(); return; }
     try {
-      await api("/api/cards", "POST", { title, column: legacyColumn(col), type: addType, ...(phase && { phase }) });
+      await api("/api/cards", "POST", { title, column: legacyColumn(col), type: addType, ...(topicF && topicF !== NONE && { phase: topicF }) });
       input.value = drafts[col] = "";
       await load();
       $(".composer textarea")?.focus();
@@ -604,7 +652,7 @@ const copyIcon = () => { const s = document.createElementNS("http://www.w3.org/2
 const moveIcon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M2.5 8h8M7.5 4.5 11 8l-3.5 3.5M13.5 3.5v9"/>'; return s; };
 
 function cardEl(c) {
-  const showPhase = c.phase && c.phase.toLowerCase() !== "backlog";
+  const showPhase = c.phase && !topicF;
   const ref = [`#${c.id}`, c.taskId].filter(Boolean).join(" · ");
   const tags = h("div", { className: "tags" }, h("span", { className: `pill ${typeList.includes(c.type) ? c.type : "task"}`, textContent: c.type }),
     h("span", { className: "ref", textContent: ref }), showPhase && h("span", { className: "chip", textContent: c.phase }), c.lane && h("span", { className: "chip", textContent: c.lane }),
@@ -951,7 +999,13 @@ $("#search").oninput = (e) => { q = e.target.value.trim().toLowerCase(); render(
 $("#copyPrompt").onclick = () => { const c = cards.find((x) => x.id === openId); if (c) copyPrompt(c); };
 $("#type").onchange = (e) => { typeF = e.target.value; store.set("board.type", typeF); render(); };
 $("#needs").onclick = () => { needsOnly = !needsOnly; render(); };
-$("#phase").onchange = (e) => { phase = e.target.value; store.set("board.phase", phase); render(); };
+$("#topics").onclick = (e) => {
+  const b = e.target.closest("button[data-topic]");
+  if (!b) return;
+  topicF = b.dataset.topic === topicF ? "" : b.dataset.topic;
+  store.set("board.phase", topicF);
+  render();
+};
 
 /* live reload */
 const es = new EventSource("/api/events");

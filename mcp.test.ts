@@ -161,6 +161,17 @@ describe("tools", () => {
     expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1", lane: "l" }).isError).toBe(true);
     expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1", phase: "", lane: "l" }).isError).toBeFalsy();
   });
+  test("add_card stores topic (phase is the old name) and refuses a status as topic", () => {
+    const m = hello();
+    const r = call(m, "add_card", { title: "x", type: "task", taskId: "J1979.5", topic: "J1979", lane: "fw" });
+    expect(card(r.structuredContent.id).phase).toBe("J1979");
+    for (const t of ["Backlog", "todo", "In progress", "later"]) {
+      const bad = rawCall(m, "add_card", { title: "x", type: "task", taskId: "", topic: t, lane: "" });
+      expect(bad.isError).toBe(true);
+      expect(bad.content[0].text).toContain("not a status");
+    }
+    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "", phase: "Backlog", lane: "" }).isError).toBe(true);
+  });
   test("add_card creates in inbox only and validates input", () => {
     const m = hello();
     const r = call(m, "add_card", { title: "found a bug", description: "details", type: "bug", needsYou: true });
