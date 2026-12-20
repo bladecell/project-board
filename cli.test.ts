@@ -169,6 +169,34 @@ describe("start moves cards", () => {
   });
 });
 
+test("merge hides the card from list, show lists links, unmerge and link work", () => {
+  const a = board("add", "Mode 06 monitoring results parsing").match(/^0*(\d+)/)![1];
+  const addOut = board("add", "Parse mode 06 monitoring results");
+  expect(addOut).toContain("similar open cards");
+  const b = addOut.match(/^0*(\d+)/)![1];
+  board("merge", a, b, "--notes", "same parser");
+  expect(board("list")).not.toContain("Parse mode 06");
+  expect(board("show", a)).toContain(`Covers: #${b} Parse mode 06 monitoring results [inbox]`);
+  board("unmerge", b);
+  expect(board("list")).toContain("Parse mode 06");
+  board("link", a, b);
+  expect(board("show", b)).toContain(`Related: #${a}`);
+  board("link", a, b, "--unlink");
+  expect(board("show", b)).not.toContain("Related:");
+});
+
+test("board mcp refreshes a stale workflow block and keeps stdout for the protocol", () => {
+  const md = join(root, "CLAUDE.md");
+  writeFileSync(md, "# p\n\n<!-- project-board:start -->\nold rules\n<!-- project-board:end -->\n\nmine\n");
+  const r = Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, "mcp"], { stdin: Buffer.from("") });
+  expect(r.stdout.toString()).toBe("");
+  expect(r.stderr.toString()).toContain("refreshed the Board workflow block in CLAUDE.md");
+  const text = readFileSync(md, "utf8");
+  expect(text).toContain("merge_cards");
+  expect(text).not.toContain("old rules");
+  expect(text.endsWith("\n\nmine\n")).toBe(true);
+});
+
 test("tick ticks How to verify steps by number or text", () => {
   const id = board("add", "Tickme").match(/^0*(\d+)/)![1];
   board("move", id, "verify", "--steps", "- [ ] one\n- [ ] two");

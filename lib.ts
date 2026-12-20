@@ -36,9 +36,13 @@ export type Card = {
   history: HistoryEntry[];
   agent: string;
   agentAt: string;
+  related: number[];
+  coveredBy: number;
+  proposals: Proposal[];
 };
+export type Proposal = { id: number; reason: string };
 
-export type Patch = Partial<Omit<Card, "id" | "file" | "order" | "created" | "updated" | "history" | "agent" | "agentAt" | "answer">>;
+export type Patch = Partial<Omit<Card, "id" | "file" | "order" | "created" | "updated" | "history" | "agent" | "agentAt" | "answer" | "related" | "coveredBy" | "proposals">>;
 
 const isColumn = (v: unknown): v is Column => columns.includes(v as Column);
 const isType = (v: unknown): v is CardType => types.includes(v as CardType);
@@ -55,13 +59,14 @@ export const slugify = (title: string) =>
 
 export const fileName = (id: number, title: string) => `${String(id).padStart(4, "0")}-${slugify(title)}.md`;
 
-const sections = { "verify notes": "verifyNotes", "how to verify": "howToVerify", options: "options", questions: "questions", answer: "answer", history: "history" } as const;
+const sections = { "verify notes": "verifyNotes", "how to verify": "howToVerify", options: "options", questions: "questions", answer: "answer", "merge proposals": "proposals", history: "history" } as const;
 export const maxOptions = 12;
 export const maxQuestions = 10;
 export const maxOptionLen = 300;
 export const optLabel = (o: string) => o.split(" :: ")[0].trim();
 export const optReason = (o: string) => o.split(" :: ").slice(1).join(" :: ").trim();
-const sectionRe = "verify notes|how to verify|options|questions|answer|history";
+const sectionRe = "verify notes|how to verify|options|questions|answer|merge proposals|history";
+const idList = (v: string | undefined) => [...new Set((v ?? "").split(/[\s,]+/).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))].sort((a, b) => a - b);
 const maxHistory = 200;
 const maxEventText = 160;
 const isoRe = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
@@ -90,7 +95,7 @@ export function parseCard(file: string, text: string): Card | null {
       bodyStart = end + 1;
     }
   }
-  const parts = { description: [] as string[], verifyNotes: [] as string[], howToVerify: [] as string[], options: [] as string[], questions: [] as string[], answer: [] as string[], history: [] as string[] };
+  const parts = { description: [] as string[], verifyNotes: [] as string[], howToVerify: [] as string[], options: [] as string[], questions: [] as string[], answer: [] as string[], proposals: [] as string[], history: [] as string[] };
   let cur: keyof typeof parts = "description";
   for (const l of lines.slice(bodyStart)) {
     const m = new RegExp(`^##\\s+(${sectionRe})\\s*$`, "i").exec(l);
@@ -123,6 +128,9 @@ export function parseCard(file: string, text: string): Card | null {
     history: parts.history.flatMap((l) => parseHistoryLine(l) ?? []).slice(-maxHistory),
     agent: oneLine(meta.agent ?? "").slice(0, 40),
     agentAt: meta.agent ? validIso(meta.agentAt) : "",
+    related: idList(meta.related).filter((n) => n !== id),
+    coveredBy: idList(meta.coveredBy).find((n) => n !== id) ?? 0,
+    proposals: parts.proposals.flatMap((l) => { const m = /^- #(\d{1,9})(?: :: (.*))?$/.exec(l); return m && Number(m[1]) !== id ? [{ id: Number(m[1]), reason: oneLine(m[2] ?? "").slice(0, maxOptionLen) }] : []; }),
   };
 }
 
@@ -136,6 +144,8 @@ export function serializeCard(c: Card): string {
   if (c.agent) head.push(`agent: ${oneLine(c.agent)}`, ...(c.agentAt ? [`agentAt: ${c.agentAt}`] : []));
   if (c.multi) head.push("multi: true");
   if (c.recommended) head.push(`recommended: ${oneLine(c.recommended)}`);
+  if (c.related.length) head.push(`related: ${c.related.join(", ")}`);
+  if (c.coveredBy) head.push(`coveredBy: ${c.coveredBy}`);
   head.push(`needsYou: ${c.needsYou}`, `blocked: ${c.blocked}`, `title: ${oneLine(c.title)}`);
   // a leading space keeps user text from being read back as a section heading
   const safe = (t: string) => t.trim().replace(new RegExp(`^(##\\s+(?:${sectionRe})\\s*)$`, "gim"), " $1");
@@ -145,6 +155,7 @@ export function serializeCard(c: Card): string {
   if (c.options.length) body.push(`## Options\n${c.options.map((o) => `- ${oneLine(o)}`).join("\n")}`);
   if (c.questions.length) body.push(`## Questions\n${c.questions.map((q) => `- ${JSON.stringify(q)}`).join("\n")}`);
   if (c.answer.trim()) body.push(`## Answer\n${safe(c.answer)}`);
+  if (c.proposals.length) body.push(`## Merge proposals\n${c.proposals.map((p) => `- #${p.id}${p.reason ? ` :: ${oneLine(p.reason)}` : ""}`).join("\n")}`);
   if (c.history.length) body.push(`## History\n${c.history.slice(-maxHistory).map((h) => `- ${h.at} · ${cut(oneLine(h.text))} · ${h.by}`).join("\n")}`);
   return `---\n${head.join("\n")}\n---\n\n${body.filter(Boolean).join("\n\n")}\n`;
 }
@@ -345,7 +356,7 @@ export function stamp(old: Card | null, next: Card, ctx: Ctx, extra: string[] = 
   const at = iso(ctx.now ?? new Date());
   const entry = (text: string): HistoryEntry => ({ at, text: cut(oneLine(text)), by: ctx.by });
   if (!old) return { ...next, created: at, updated: at, history: [entry("created")] };
-  if (!material.some((k) => old[k] !== next[k]) && old.options.join("\n") === next.options.join("\n") && old.multi === next.multi && old.recommended === next.recommended && JSON.stringify(old.questions) === JSON.stringify(next.questions) && old.answer === next.answer) return next;
+  if (!material.some((k) => old[k] !== next[k]) && old.options.join("\n") === next.options.join("\n") && old.multi === next.multi && old.recommended === next.recommended && JSON.stringify(old.questions) === JSON.stringify(next.questions) && old.answer === next.answer && JSON.stringify([old.related, old.coveredBy, old.proposals]) === JSON.stringify([next.related, next.coveredBy, next.proposals])) return next;
   const events = [...diffEvents(old, next), ...extra];
   if (next.column !== "in-progress" && next.agent && old.column !== next.column) {
     next = { ...next, agent: "", agentAt: "" };
@@ -399,7 +410,7 @@ export function createCard(dir: string, input: Record<string, unknown>, ctx: Ctx
   const base = applyPatch({
     id, file: "", column: "inbox", order: 0, type: "task", taskId: "", phase: "", lane: "",
     needsYou: false, blocked: false, title: "", description: "", verifyNotes: "", howToVerify: "", options: [], recommended: "", multi: false, questions: [], answer: "",
-    created: "", updated: "", history: [], agent: "", agentAt: "",
+    created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [],
   }, input);
   if (!base.title) throw new Error("title required");
   const card = stamp(null, { ...base, file: fileName(id, base.title), order: isBacklog(base.column) ? nextBacklogOrder(cards) : endOrder(cards, base.column) }, ctx);
@@ -417,6 +428,7 @@ export function updateCard(dir: string, id: number, patch: Record<string, unknow
   }
   const out = stamp(old, next, ctx);
   if (out !== next) writeCard(dir, out);
+  if (out.column === "done" && old.column !== "done") doneCovered(dir, id, ctx);
   return out;
 }
 
@@ -435,6 +447,7 @@ export function moveCard(dir: string, id: number, column: Column, beforeId: numb
   const out = stamp(old, moved, ctx, extra);
   for (const c of changed) if (c.id !== id) writeCard(dir, c);
   if (out !== moved || moved.order !== old.order) writeCard(dir, out);
+  if (column === "done" && old.column !== "done") doneCovered(dir, id, ctx);
   return out;
 }
 
@@ -495,6 +508,137 @@ export function convertSubtasks(dir: string, id: number, ctx: Ctx): Card {
   const out = stamp(old, next, ctx, ["converted list to subtasks"]);
   if (out !== next) writeCard(dir, out);
   return out;
+}
+
+/* Relations. related: a two-way informational link. coveredBy: the card's work is done by another card;
+   it leaves the columns, its tick boxes are copied to that card tagged (#id), and it goes to done with it.
+   proposals (on the target): merges an agent may not make itself; the user accepts or rejects them. */
+export const approved = (c: Pick<Card, "column">) => c.column === "todo" || c.column === "in-progress" || c.column === "verify";
+// Merging must not change approval: an agent merges only within Plan or within approved work; the rest is a proposal.
+export const sameApproval = (a: Card, b: Card) => approved(a) === approved(b);
+export const coveredCards = (cards: Card[], id: number) => cards.filter((c) => c.coveredBy === id);
+const event = (c: Card, text: string, ctx: Ctx): Card => {
+  const at = iso(ctx.now ?? new Date());
+  return { ...c, created: c.created || at, updated: at, history: [...c.history, { at, text: cut(oneLine(text)), by: ctx.by }].slice(-maxHistory) };
+};
+const tagRe = /^\(#\d{1,9}\)\s/;
+
+// Checks a merge of `ids` into `into` would be valid. Returns the cards.
+const pick = (cards: Card[], id: number) => cards.find((c) => c.id === id) ?? (() => { throw new Error(`no card ${id}`); })();
+
+export function mergeCheck(cards: Card[], into: number, ids: number[]) {
+  const get = (id: number) => pick(cards, id);
+  const target = get(into);
+  if (target.column === "done") throw new Error(`card ${into} is done; nothing can be merged into it`);
+  if (target.coveredBy) throw new Error(`card ${into} is itself covered by #${target.coveredBy}; merge into #${target.coveredBy}`);
+  if (!ids.length) throw new Error("no cards to merge");
+  const sources = [...new Set(ids)].map((id) => {
+    const s = get(id);
+    if (id === into) throw new Error("a card cannot be merged into itself");
+    if (s.column === "done") throw new Error(`card ${id} is done`);
+    if (s.coveredBy) throw new Error(`card ${id} is already covered by #${s.coveredBy}`);
+    return s;
+  });
+  return { target, sources };
+}
+
+export function mergeCards(dir: string, into: number, ids: number[], reason: string, ctx: Ctx): Card {
+  const cards = loadCards(dir);
+  const { target, sources } = mergeCheck(cards, into, ids);
+  const why = oneLine(reason).slice(0, 300);
+  let t = target;
+  for (const s of sources) {
+    const lines = s.howToVerify.split("\n").filter((l) => boxRe.test(l)).map((l) => l.replace(boxRe, (_m, a, b, sp, rest) => `- [${b}]${sp || " "}${tagRe.test(rest) ? rest : `(#${s.id}) ${rest}`}`));
+    t = { ...addSteps(t, lines.join("\n")), proposals: t.proposals.filter((p) => p.id !== s.id) };
+    t = event(t, `merged #${s.id} ${s.title}${why ? `: ${why}` : ""}`, ctx);
+    writeCard(dir, event({ ...s, coveredBy: into, proposals: [], agent: "", agentAt: "" }, `merged into #${into}${why ? `: ${why}` : ""}`, ctx));
+    // what the source covered now rides with the new target
+    for (const c of coveredCards(cards, s.id)) writeCard(dir, event({ ...c, coveredBy: into }, `now covered by #${into} (via #${s.id})`, ctx));
+    for (const p of s.proposals) if (!t.proposals.some((x) => x.id === p.id) && p.id !== into) t = { ...t, proposals: [...t.proposals, p] };
+    // a proposal to merge the source elsewhere is moot now
+    for (const c of cards) if (c.id !== into && c.id !== s.id && c.proposals.some((p) => p.id === s.id)) writeCard(dir, event({ ...c, proposals: c.proposals.filter((p) => p.id !== s.id) }, `merge of #${s.id} dropped: merged into #${into}`, ctx));
+  }
+  writeCard(dir, t);
+  return t;
+}
+
+export function unmergeCard(dir: string, id: number, ctx: Ctx): Card {
+  const cards = loadCards(dir);
+  const s = cards.find((c) => c.id === id);
+  if (!s) throw new Error(`no card ${id}`);
+  if (!s.coveredBy) throw new Error(`card ${id} is not merged into another card`);
+  const t = cards.find((c) => c.id === s.coveredBy);
+  if (t) {
+    const howToVerify = t.howToVerify.split("\n").filter((l) => !(boxRe.test(l) && l.match(boxRe)![4].startsWith(`(#${id}) `))).join("\n");
+    writeCard(dir, event({ ...t, howToVerify }, `unmerged #${id}`, ctx));
+  }
+  const out = event({ ...s, coveredBy: 0 }, `unmerged from #${s.coveredBy}`, ctx);
+  writeCard(dir, out);
+  return out;
+}
+
+export function proposeMerge(dir: string, into: number, ids: number[], reason: string, ctx: Ctx): Card {
+  const cards = loadCards(dir);
+  const { target, sources } = mergeCheck(cards, into, ids);
+  const why = oneLine(reason).slice(0, maxOptionLen);
+  let t = target;
+  for (const s of sources) {
+    if (t.proposals.some((p) => p.id === s.id)) continue;
+    t = event({ ...t, proposals: [...t.proposals, { id: s.id, reason: why }] }, `merge of #${s.id} proposed${why ? `: ${why}` : ""}`, ctx);
+  }
+  if (t !== target) writeCard(dir, t);
+  return t;
+}
+
+export function rejectProposal(dir: string, into: number, id: number, ctx: Ctx): Card {
+  const t = findCard(dir, into);
+  if (!t.proposals.some((p) => p.id === id)) throw new Error(`no merge proposal for #${id} on card ${into}`);
+  const out = event({ ...t, proposals: t.proposals.filter((p) => p.id !== id) }, `merge of #${id} rejected`, ctx);
+  writeCard(dir, out);
+  return out;
+}
+
+export function linkCards(dir: string, id: number, ids: number[], ctx: Ctx, unlink = false): Card {
+  const cards = loadCards(dir);
+  const get = (n: number) => pick(cards, n);
+  let a = get(id);
+  for (const n of [...new Set(ids)]) {
+    if (n === id) throw new Error("a card cannot be linked to itself");
+    const b = get(n);
+    if (a.related.includes(n) !== unlink) continue;
+    const set = (x: number[], v: number) => (unlink ? x.filter((y) => y !== v) : [...x, v].sort((p, q) => p - q));
+    a = event({ ...a, related: set(a.related, n) }, `${unlink ? "unlinked" : "linked"} #${n}`, ctx);
+    writeCard(dir, event({ ...b, related: set(b.related, id) }, `${unlink ? "unlinked" : "linked"} #${id}`, ctx));
+  }
+  writeCard(dir, a);
+  return a;
+}
+
+// Plain-text relations for `board show` and board_show. Empty when the card has none.
+export function relationText(cards: Card[], c: Card): string {
+  const ref = (id: number) => { const x = cards.find((y) => y.id === id); return `#${id} ${x ? `${x.title} [${x.column}]` : "(missing)"}`; };
+  return [
+    c.coveredBy && `Covered by: ${ref(c.coveredBy)}. Work on that card; this one goes to done with it.`,
+    ...coveredCards(cards, c.id).map((x) => `Covers: ${ref(x.id)}`),
+    ...c.related.map((id) => `Related: ${ref(id)}`),
+    ...c.proposals.map((p) => `Merge proposed, waiting for the user: ${ref(p.id)}${p.reason ? ` (${p.reason})` : ""}`),
+  ].filter(Boolean).join("\n");
+}
+
+// Covered cards follow their target into done.
+function doneCovered(dir: string, id: number, ctx: Ctx) {
+  for (const c of coveredCards(loadCards(dir), id)) if (c.column !== "done") moveCard(dir, c.id, "done", null, undefined, ctx);
+}
+
+const stop = new Set("the and for with from into that this when not are was but its has have all any one two can does".split(" "));
+const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !stop.has(w)));
+// Open cards whose title shares most words with `title`: a duplicate hint, never a refusal.
+export function similarCards(cards: Card[], title: string, self = 0, limit = 3): Card[] {
+  const a = words(title);
+  if (a.size < 2) return [];
+  return cards.filter((c) => c.id !== self && c.column !== "done" && !c.coveredBy)
+    .map((c) => { const b = words(c.title); const n = [...a].filter((w) => b.has(w)).length; return { c, s: n / Math.min(a.size, b.size || 1), n }; })
+    .filter((x) => x.n >= 2 && x.s >= 0.6).sort((x, y) => y.s - x.s || y.c.id - x.c.id).slice(0, limit).map((x) => x.c);
 }
 
 export function deleteCard(dir: string, id: number) {
@@ -578,8 +722,9 @@ Work is tracked on a local kanban board (\`board\` command). Data lives in \`${r
 - \`board start <id>\` moves a todo card to in-progress and marks you as working on it; use it (or \`claim_card\`) before doing any work. When done, move it to verify with \`board move <id> verify --notes "what ran + result" --steps "- [ ] check one\\n- [ ] check two"\` and run \`board stop <id>\`. Notes are for what you ran and the result; anything the user should check by hand goes in How to verify as \`- [ ]\` lines (\`--steps\`).
 - Only the user moves cards to done.
 - When you verify a card, tick each How to verify step whose whole check you ran and saw pass on the current build (\`tick_how_to_verify\`, or \`board tick <id> <step number>...\`). Leave a step unticked if any part is unrun, blocked, reused from an older build or needs the user's judgement; a step naming the device, a car, a phone or a real browser is not met by emulation or a local render. Say in the verify note what each tick rests on. Ticking never moves the card.
-- If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`tick_how_to_verify\`, \`add_card\`, \`release_card\`); agents cannot move cards to todo, planned or done.
-- Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items.
+- If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`tick_how_to_verify\`, \`add_card\`, \`merge_cards\`, \`link_cards\`, \`release_card\`); agents cannot move cards to todo, planned or done.
+- Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items. Both report similar open cards: check them before adding a near-duplicate.
+- One piece of work, several cards: when two cards are the same change, or the fix for your card also completes another, fold them with \`merge_cards\` (\`into\`, \`ids\`, \`reason\`; CLI \`board merge <into> <id>... --notes "reason"\`). Merged cards leave the board, their How to verify steps move to the target tagged \`(#id)\`, and they go to done with it, so verify every tagged step too. A card in a different approval state (Plan vs Todo/In progress/Verify) is not merged but proposed, and the user accepts or rejects it. Cards that only touch the same area get \`link_cards\` (\`board link\`). Never claim a merged card: work on the card that covers it.
 - Always set \`type\`, \`topic\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. The topic is the feature or area the card belongs to (\`J1979\`, \`OTA\`, \`Recorder\`); it groups cards on the board and has no order. Reuse a topic already on the board (\`board list\`) when the work belongs to it; new feature work gets a new topic named after the feature, and the task id starts with it (\`J1979.5\`). A topic is never a status (\`Backlog\`, \`Todo\`, \`Later\`): unscheduled work is simply a card in Plan. Leave the topic empty only for one-off items that fit no topic. The lane is the code area (firmware, frontend).
 - Plan to cards: when a plan is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --topic <topic> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting planned work, check \`board list\` for steps that are missing.
 - Questions go on the board, not in chat. When you need a choice from the user (design option, library, scope, an open \`D#\` decision), do not ask in prose and do not guess. Create a question card with the MCP \`add_card\`: \`type\` decision, \`options\` (2 to 12 short labels, each \`"Label :: one-line reason"\`), \`recommended\` (your pick), \`multi: true\` when several can apply, and enough context in \`description\`. Never leave the choices only in the title or description: they must be \`options\`, so the user gets radio buttons or checkboxes. One card per topic, not per question: when a task or plan raises several decisions at once (for one feature: a protocol detail, a UI label, a timeout, a limit), create ONE decision card with \`questions\` (a list of \`{tab, text, options, multi, recommended}\`, one entry per decision) instead of \`options\`. The board shows each as a tab named by \`tab\` (1 to 3 words) and the user answers them together. Separate decision cards are only for decisions about unrelated work. Collect the questions first, then create the card once. Then continue with unblocked work. The user answers in the board and the card moves to done; read the answer with \`board_show\` (CLI: \`board show <id>\`, Answer section) before building on it, and record it in the project's decision log. Without MCP: \`board add "question" --type decision --option "A :: why" --option "B :: why" --recommended A\` (add \`--multi\` for pick-several). A decision without options or questions is refused.

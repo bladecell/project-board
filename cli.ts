@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { basename, dirname, join, resolve } from "node:path";
 import {
-  boardDir, cleanOptions, optLabel, boardRel, columns, statusTopic, setTicks, topicHint, convertSubtasks, createCard, claimCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types,
+  boardDir, cleanOptions, optLabel, boardRel, columns, statusTopic, setTicks, mergeCards, unmergeCard, linkCards, relationText, similarCards, topicHint, convertSubtasks, createCard, claimCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types,
   type Card,
 } from "./lib";
 import { getCommits, linkCommits } from "./commits";
@@ -20,6 +20,9 @@ board add "title" --type bug|feature|task|decision --task J1979.5 --topic J1979 
 board move <id> <column> [--notes "what ran + result"] [--steps "- [ ] check one\n- [ ] check two"]
 board steps <id> [--steps "..."]  append manual checks to How to verify (or pipe them on stdin)
 board tick <id> <n|text>...  tick How to verify steps by number (1-based) or exact text
+board merge <into> <id>... [--notes "reason"]  fold cards into one: they leave the board and go to done with <into>
+board unmerge <id>          put a merged card back on the board
+board link <id> <id>... [--unlink]  mark cards as related (both ways)
 board list [column]        one line per card (done is hidden unless asked for)
 board show <id>
 board start <id> [--session label]  move a todo (or verify) card to in-progress and mark an agent as working on it
@@ -44,7 +47,7 @@ const { values, positionals } = parseArgs({
     type: { type: "string" }, column: { type: "string" }, task: { type: "string" }, topic: { type: "string" }, phase: { type: "string" },
     lane: { type: "string" }, "needs-you": { type: "boolean" }, blocked: { type: "boolean" }, notes: { type: "string" }, session: { type: "string" }, steps: { type: "string" }, hooks: { type: "boolean" }, shared: { type: "boolean" }, "dry-run": { type: "boolean" }, "opencode-v1": { type: "boolean" },
     option: { type: "string", multiple: true }, recommended: { type: "string" }, multi: { type: "boolean" },
-    help: { type: "boolean", short: "h" },
+    unlink: { type: "boolean" }, help: { type: "boolean", short: "h" },
   },
 });
 const [cmd, ...args] = positionals;
@@ -130,11 +133,22 @@ try {
     const id = cardId(args[0]);
     if (args.length < 2) fail("usage: board tick <id> <step number or exact text>...");
     console.log(line(setTicks(need(), id, args.slice(1).map((a) => (/^\d+$/.test(a) ? Number(a) : a)), { by: "cli" })));
+  } else if (cmd === "merge") {
+    if (args.length < 2) fail('usage: board merge <into> <id>... [--notes "reason"]');
+    console.log(line(mergeCards(need(), cardId(args[0]), args.slice(1).map(cardId), values.notes ?? "", { by: "cli" })));
+  } else if (cmd === "unmerge") {
+    console.log(line(unmergeCard(need(), cardId(args[0]), { by: "cli" })));
+  } else if (cmd === "link") {
+    if (args.length < 2) fail("usage: board link <id> <id>... [--unlink]");
+    console.log(line(linkCards(need(), cardId(args[0]), args.slice(1).map(cardId), { by: "cli" }, !!values.unlink)));
   } else if (cmd === "prompt") {
     const id = cardId(args[0]);
     console.log(buildPrompt(loadCards(need()).find((x) => x.id === id) ?? fail(`no card ${id}`)));
   }
-  else if (cmd === "mcp") await runStdio(root);
+  else if (cmd === "mcp") {
+    try { for (const n of refreshWorkflow(root)) console.error(`board mcp: refreshed the Board workflow block in ${n}`); } catch {}
+    await runStdio(root);
+  }
   else if (cmd === "install-mcp") {
     const target = args[0] ?? "claude";
     if (target !== "claude" && target !== "opencode") fail("usage: board install-mcp [claude|opencode] [--hooks] [--shared] [--dry-run] [--opencode-v1]");
@@ -175,6 +189,7 @@ try {
     if (missing.length) fail(`missing ${missing.join(", ")}: set type, task id, topic and lane on every card (pass "" to leave one empty, e.g. --topic "")`);
     if (topic && statusTopic(topic)) fail(topicHint);
     if (values.type && !(types as readonly string[]).includes(values.type)) fail(`unknown type "${values.type}" (${types.join(", ")})`);
+    const similar = similarCards(loadCards(need()), title);
     const options = values.option ? cleanOptions(values.option) : [];
     if (values.type === "decision" && options.length < 2) fail('a decision needs at least 2 choices: --option "A :: why" --option "B :: why" [--recommended A] [--multi]');
     if (options.length && values.type !== "decision") fail("--option is only for --type decision");
@@ -185,6 +200,7 @@ try {
       ...(values["needs-you"] && { needsYou: true }), ...(values.blocked && { blocked: true }),
     }, { by: "cli" });
     console.log(line(c));
+    if (similar.length) console.log(`similar open cards (board merge or board link if they are one piece of work):\n${similar.map((x) => `  ${line(x)}`).join("\n")}`);
   } else if (cmd === "move") {
     if (args.length < 2) fail("usage: board move <id> <column> [--notes ...]");
     console.log(line(moveCard(need(), cardId(args[0]), column(args[1]), null, values.notes, { by: "cli" }, values.steps)));
@@ -195,7 +211,7 @@ try {
     console.log(line(stopAgent(need(), cardId(args[0]), { by: "cli" })));
   } else if (cmd === "list") {
     const col = args[0] ? column(args[0]) : null;
-    const cards = sortCards(loadCards(need())).filter((c) => (col ? c.column === col : c.column !== "done"));
+    const cards = sortCards(loadCards(need())).filter((c) => !c.coveredBy && (col ? c.column === col : c.column !== "done"));
     console.log(cards.length ? cards.map(line).join("\n") : "(no cards)");
   } else if (cmd === "subtasks") {
     const dir = need();
@@ -214,6 +230,8 @@ try {
     const id = cardId(args[0]);
     const c = loadCards(dir).find((x) => x.id === id) ?? fail(`no card ${id}`);
     console.log(`# ${join(dir, "cards", c.file)}\n${serializeCard(c)}`);
+    const rel = relationText(loadCards(dir), c);
+    if (rel) console.log(`\nLinks\n${rel}`);
     if (c.agent && c.column === "in-progress") console.log(`\nAgent ${c.agent}: ${isAgentLive(c) ? "working" : "idle"}, last heartbeat ${c.agentAt ? `${age(c.agentAt)} ago` : "unknown"}`);
     const linked = linkCommits(await getCommits(dir), [c]).get(id) ?? [];
     if (linked.length) console.log(`\nCommits (${linked.length}${linked.length > 50 ? ", newest 50" : ""})\n${linked.slice(0, 50).map((k) => `${k.short}  ${k.at.slice(0, 10)}  ${k.subject}`).join("\n")}`);

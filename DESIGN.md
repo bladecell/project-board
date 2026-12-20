@@ -44,6 +44,10 @@ Everything else: cards, chips, inputs, forms, lists, buttons. No shadow, blur or
 
 `#topics` is the last row of the header: flat 44px buttons, one per topic, scrolling sideways. Each shows the name, `done/total` in muted tabular figures, and a 3px bar: `--t-feature` for done, `--need-text` at 70% for cards in Verify (waiting on the user), on a `--line` track. The pressed topic takes the accent fill. Finished topics drop to regular weight and muted text. The card's topic chip is hidden while a topic is selected.
 
+## Linked cards
+
+`#linksBox` sits in the card dialog above the description, hidden when empty. One `.lk` row per link on the soft fill: a 12px kind label ("Merge into this?", "Covered by", "Covers", "Related"), the linked card as an underlined `--link` button (opens that card), its column in muted text, and actions on the right (Accept is the only primary; Reject, Unmerge and Remove use the `--line` fill so they read as buttons on the soft row). A proposal's reason wraps below in muted 13px. Card faces show `covers N` as a plain chip and "Merge proposed" with the Needs you flag style.
+
 ## Question dialog
 
 `#askDlg` is the dialog for `decision` cards: glass like the detail dialog, 560px wide. Options are `.opt` rows (soft fill, 44px minimum, whole row is the hit area); a checked row takes the feature tint. An option may carry a muted reason line, and the recommended one a `.rec` chip. A single choice uses radios, several use checkboxes. An answered card shows the answer in a tinted box and no form.

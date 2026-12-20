@@ -16,7 +16,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 const card = (o: Partial<Card>): Card => ({
   id: 1, file: "0001-a.md", column: "inbox", order: 1, type: "task", taskId: "", phase: "", lane: "",
   needsYou: false, blocked: false, title: "a", description: "", verifyNotes: "", howToVerify: "",
-  options: [], recommended: "", multi: false, questions: [], answer: "", created: "", updated: "", history: [], agent: "", agentAt: "", ...o,
+  options: [], recommended: "", multi: false, questions: [], answer: "", created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [], ...o,
 });
 
 describe("card parse/serialize", () => {
@@ -48,13 +48,15 @@ Some body
       id: 12, file: "0012-fix.md", column: "verify", order: 3, type: "bug", taskId: "P2.3", phase: "P2", lane: "fw",
       needsYou: true, blocked: false, title: "Fix: the thing",
       description: "Some body\n![](images/a.png)", verifyNotes: "- ran it", howToVerify: "- [ ] one\n- [x] two",
-      created: "", updated: "", history: [], agent: "", agentAt: "",
+      created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [],
     });
   });
 
   test("round trips", () => {
     const c = card({ id: 5, file: "0005-a.md", taskId: "P1", needsYou: true, description: "d", verifyNotes: "n", howToVerify: "- [ ] x" });
     expect(parseCard(c.file, serializeCard(c))).toEqual(c);
+    const r = card({ id: 6, file: "0006-a.md", related: [2, 9], coveredBy: 4, proposals: [{ id: 7, reason: "same fix" }, { id: 8, reason: "" }] });
+    expect(parseCard(r.file, serializeCard(r))).toEqual(r);
   });
 
   test("defaults for missing or bad fields and CRLF", () => {

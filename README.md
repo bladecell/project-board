@@ -20,6 +20,9 @@ board add "title" --type bug --task J1979.5 --topic J1979 --lane fw --needs-you 
 board move 7 verify --notes "ran tests, all green" --steps "- [ ] flash and watch the log"
 board steps 7 --steps "- [ ] one\n- [ ] two"   # append to How to verify (or pipe on stdin); duplicates skipped
 board tick 7 1 3                # tick How to verify steps by number (1-based) or exact text
+board merge 7 9 12 --notes "one fix"  # fold cards 9 and 12 into 7
+board unmerge 9                 # put a merged card back on the board
+board link 7 8 [--unlink]       # mark cards as related, both ways
 board list [column]             # one line per card; done is hidden unless named
 board show 7
 board start 7 [--session label] # todo (or verify) -> in-progress, and mark an agent as working on it; inbox/planned/done refused
@@ -104,7 +107,7 @@ The install script and `board update` install the latest GitHub release (a `vX.Y
 
 Maintainer: `scripts/release.sh X.Y.Z` bumps `package.json`, runs the tests, tags, pushes and creates the release with `gh`.
 
-The workflow block in a project's `CLAUDE.md` / `AGENTS.md` is refreshed automatically when `board` starts, if the project already has the marked block and it is out of date. Text outside the markers is never touched.
+The workflow block in a project's `CLAUDE.md` / `AGENTS.md` is refreshed automatically when `board` or `board mcp` starts, if the project already has the marked block and it is out of date (`board mcp` reports it on stderr; stdout stays the protocol). Claude Code reads CLAUDE.md when a session starts, so a refresh made by an agent's own MCP server reaches the next session; the MCP tool descriptions carry the rules into the current one. Text outside the markers is never touched.
 
 ## Data
 
@@ -114,6 +117,18 @@ The workflow block in a project's `CLAUDE.md` / `AGENTS.md` is refreshed automat
 cards/0007-fix-iso-tp-bound.md
 images/<name>.png
 ```
+
+## Merging and linking cards
+
+When one piece of work completes several cards, merge them into one. Merging `9` into `7` sets `coveredBy: 7` on card 9:
+- Card 9 leaves the columns. Card 7 shows a "covers N" chip, and the card panel lists the covered cards, each with Unmerge.
+- Card 9's How to verify tick boxes are copied to card 7, tagged `(#9)`, so verifying 7 verifies both. Unmerge removes the tagged steps again.
+- When card 7 moves to done (by drag, Move, the form or the CLI), card 9 goes to done with it.
+- A card that covers others can be merged too: what it covered moves to the new target.
+
+Agents merge with `merge_cards {into, ids, reason}`. Merging must not change approval: a card in the same state as the target (both in Plan, or both approved: Todo, In progress, Verify) is merged; any other is stored as a merge proposal on the target (`## Merge proposals`). The target shows "Merge proposed" and counts as needing you, and the card panel has Accept and Reject. The CLI (`board merge`) is the user's and merges directly.
+
+`related` is a two-way, informational link (`link_cards`, `board link`), shown in the card panel with Remove. `add_card` and `board add` list open cards with similar titles so duplicates get caught when they are created. `board show` and `board_show` print all links. Covered cards are hidden from `board list`, `board_list` and `next_card`, and `claim_card` refuses them.
 
 ## Topics
 

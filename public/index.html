@@ -200,6 +200,19 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .age { flex: none; font-variant-numeric: tabular-nums; }
 .log { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .log[hidden] { display: none; }
+#links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 6px; background: var(--line-soft); }
+.lk-kind { font-size: 12px; font-weight: 600; color: var(--g-muted); min-width: 92px; }
+.lk-open { flex: 1 1 200px; min-width: 0; min-height: 36px; padding: 0 6px; background: none; text-align: left; font-size: 14px; overflow-wrap: anywhere; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+.lk-open:hover { background: none; text-decoration-thickness: 2px; }
+.lk-open:disabled { color: var(--g-muted); text-decoration: none; cursor: default; }
+.lk-acts { display: flex; gap: 6px; margin-left: auto; }
+.lk-acts button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.lk-acts button:not(.primary) { background: var(--line); }
+.lk-acts button:not(.primary):hover { filter: brightness(.95); }
+.lk-col { font-size: 12px; color: var(--g-muted); white-space: nowrap; }
+.lk-why { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--g-muted); }
+.lk-why:empty { display: none; }
 .log h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
 .log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .log li { display: flex; flex-wrap: wrap; gap: 2px 10px; }
@@ -338,6 +351,10 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
       <label><input type="checkbox" name="needsYou"> Needs you</label>
       <label><input type="checkbox" name="blocked"> Blocked</label>
     </div>
+    <section class="log" id="linksBox" aria-labelledby="linksHead" hidden>
+      <h3 id="linksHead">Linked cards</h3>
+      <ul id="links"></ul>
+    </section>
     <div class="f mdf" data-field="description">
       <div class="mdhead"><label for="ta-description">Description (markdown, paste images here)</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="convert" title="Turn plain list items into tick boxes">Lists → subtasks</button><button type="button" class="edit" aria-label="Edit description">Edit</button></span></div>
       <div class="mdview" aria-label="Description (markdown, paste images here) (rendered)"></div>
@@ -391,6 +408,8 @@ const store = {
 };
 
 let cards = [];
+let covers = new Map(); // target id -> cards it covers (merged into it); those cards leave the columns
+const needs = (c) => c.needsYou || c.proposals.length > 0;
 let columns = Object.keys(labels);
 let topicF = store.get("board.phase"); // "" all, NONE cards without a topic
 const NONE = "\u0000none";
@@ -407,9 +426,9 @@ const sorted = (list, col) => {
   return m ? [...list].sort((a, b) => (m === "new" ? -1 : 1) * (Date.parse(a.created || 0) - Date.parse(b.created || 0) || a.id - b.id)) : list;
 };
 let q = "";
-const matches = (c) => (!topicF || (topicF === NONE ? !c.phase : c.phase === topicF)) && (!typeF || c.type === typeF) && (!needsOnly || c.needsYou) && (!q || `${c.title} ${c.taskId} ${c.description}`.toLowerCase().includes(q));
+const matches = (c) => (!topicF || (topicF === NONE ? !c.phase : c.phase === topicF)) && (!typeF || c.type === typeF) && (!needsOnly || needs(c)) && (!q || `${c.title} ${c.taskId} ${c.description}`.toLowerCase().includes(q));
 const columnCards = (col) => {
-  const mine = cards.filter((c) => visibleColumn(c.column) === col);
+  const mine = cards.filter((c) => !c.coveredBy && visibleColumn(c.column) === col);
   if (col === "backlog") mine.sort((a, b) => a.order - b.order || (a.column === b.column ? 0 : a.column === "inbox" ? -1 : 1) || a.id - b.id);
   return mine;
 };
@@ -457,10 +476,12 @@ syncNotifyBtn();
 async function load() {
   try {
     cards = await api("/api/cards");
+    covers = new Map();
+    for (const c of cards) if (c.coveredBy) covers.set(c.coveredBy, [...(covers.get(c.coveredBy) ?? []), c]);
     loaded = true;
     banner("");
     syncQuestions();
-    if (openId !== null) { renderLog(); renderAgent(); }
+    if (openId !== null) { renderLog(); renderAgent(); renderLinks(); }
     const open = ask.open && cards.find((c) => c.id === askId);
     if (open && open.updated !== askUpdated && !askDirty) openAsk(open, false);
   } catch (e) {
@@ -474,7 +495,7 @@ let topicKey = "";
 // Per-column view model: only what a card face shows, so unrelated changes (history, description) leave the DOM alone.
 const colKey = (col) => {
   const mine = columnCards(col);
-  const shown = mine.filter(matches).map((c) => [c.id, c.type, c.taskId, c.phase, c.lane, c.title, c.needsYou, c.blocked, c.agent, agentLive(c), c.agent && age(c.agentAt), c.tasksDone, c.tasksTotal, c.commitCount, c.updated, age(c.updated)]);
+  const shown = mine.filter(matches).map((c) => [c.id, c.type, c.taskId, c.phase, c.lane, c.title, c.needsYou, c.blocked, c.agent, agentLive(c), c.agent && age(c.agentAt), c.tasksDone, c.tasksTotal, c.commitCount, c.updated, age(c.updated), covers.get(c.id)?.length ?? 0, c.proposals.length]);
   return JSON.stringify([shown, mine.length, composing === col, sortOf(col), !!topicF]);
 };
 const focusCard = (id, act) => {
@@ -486,6 +507,7 @@ const focusCard = (id, act) => {
 function topicStats() {
   const by = new Map();
   for (const c of cards) {
+    if (c.coveredBy) continue;
     const k = c.phase || NONE;
     const t = by.get(k) ?? by.set(k, { key: k, total: 0, n: {}, last: "" }).get(k);
     const col = visibleColumn(c.column);
@@ -514,7 +536,7 @@ function renderTopics() {
   const key = JSON.stringify([topicF, stats.map((t) => [t.key, t.total, t.n])]);
   if (key === topicKey) return;
   topicKey = key;
-  const all = { total: cards.length, n: {} };
+  const all = { total: stats.reduce((s, t) => s + t.total, 0), n: {} };
   for (const t of stats) for (const [c, v] of Object.entries(t.n)) all.n[c] = (all.n[c] ?? 0) + v;
   const had = nav.contains(document.activeElement) ? document.activeElement.dataset.topic : null;
   nav.replaceChildren(topicBtn("", "All topics", all), ...stats.map((t) => topicBtn(t.key, topicName(t.key), t)));
@@ -528,7 +550,7 @@ function render() {
   $("#type").value = typeF;
   $("#needs").setAttribute("aria-pressed", String(needsOnly));
   const n = (f) => cards.filter(f).length;
-  $("#summary").textContent = [`${cards.length} cards`, n((c) => c.needsYou) && `${n((c) => c.needsYou)} need you`, n((c) => c.blocked) && `${n((c) => c.blocked)} blocked`].filter(Boolean).join(" · ");
+  $("#summary").textContent = [`${cards.length} cards`, n(needs) && `${n(needs)} need you`, n((c) => c.blocked) && `${n((c) => c.blocked)} blocked`].filter(Boolean).join(" · ");
 
   const board = $("#board");
   if (!loaded) { board.replaceChildren(h("p", { className: "empty", textContent: "Loading board" })); return; }
@@ -656,7 +678,9 @@ function cardEl(c) {
   const ref = [`#${c.id}`, c.taskId].filter(Boolean).join(" · ");
   const tags = h("div", { className: "tags" }, h("span", { className: `pill ${typeList.includes(c.type) ? c.type : "task"}`, textContent: c.type }),
     h("span", { className: "ref", textContent: ref }), showPhase && h("span", { className: "chip", textContent: c.phase }), c.lane && h("span", { className: "chip", textContent: c.lane }),
-    agentChip(c), c.needsYou && h("span", { className: "flag need", textContent: "Needs you" }), c.blocked && h("span", { className: "flag block", textContent: "Blocked" }),
+    agentChip(c), c.needsYou && h("span", { className: "flag need", textContent: "Needs you" }),
+    c.proposals.length > 0 && h("span", { className: "flag need", textContent: c.proposals.length === 1 ? "Merge proposed" : `${c.proposals.length} merges proposed` }),
+    covers.has(c.id) && h("span", { className: "chip", textContent: `covers ${covers.get(c.id).length}`, title: `Covers ${covers.get(c.id).map((x) => `#${x.id}`).join(", ")}` }), c.blocked && h("span", { className: "flag block", textContent: "Blocked" }),
     c.tasksTotal > 0 && h("span", { className: `tasks-n${c.tasksDone === c.tasksTotal ? " full" : ""}`, textContent: `${c.tasksDone}/${c.tasksTotal}`, title: `${c.tasksDone} of ${c.tasksTotal} subtasks done` }),
     c.commitCount > 0 && h("span", { className: "commits-n", textContent: `${c.commitCount} ${c.commitCount === 1 ? "commit" : "commits"}` }));
   const open = h("button", { type: "button", className: "card-open", textContent: c.title, ariaLabel: `Open card ${c.id}: ${c.title}` });
@@ -768,10 +792,49 @@ function openCard(id, edit = false) {
   for (const k of fieldKeys) setMode(k, !c[k].trim());
   renderLog();
   renderAgent();
+  renderLinks();
   $("#commitsBox").hidden = true;
   api(`/api/cards/${id}`).then((d) => { if (openId === id) renderCommits(d.commits); }).catch(() => {});
   dlg.showModal();
   form.title.focus();
+}
+
+/* Linked cards: merge proposals waiting for the user, merged (covered) cards, related cards. */
+function jumpTo(id) {
+  if (dlg.open) dlg.close();
+  if (ask.open) ask.close();
+  openCard(id);
+}
+async function linkAct(path, body = {}) {
+  try { await api(path, "POST", body); await load(); }
+  catch (e) { $("#formMsg").textContent = e.message; }
+}
+function linkRow(kind, id, extra, ...acts) {
+  const o = cards.find((x) => x.id === id);
+  const open = h("button", { type: "button", className: "lk-open", textContent: `#${id} ${o ? o.title : "(missing card)"}`, disabled: !o, onclick: () => jumpTo(id) });
+  return h("li", { className: "lk" },
+    h("span", { className: "lk-kind", textContent: kind }), open,
+    o && h("span", { className: "lk-col", textContent: `in ${labels[visibleColumn(o.column)] ?? o.column}` }),
+    acts.length && h("span", { className: "lk-acts" }, ...acts),
+    extra && h("p", { className: "lk-why", textContent: extra }));
+}
+const lkBtn = (text, label, onclick, cls = "") => h("button", { type: "button", className: cls, textContent: text, ariaLabel: label, onclick });
+function renderLinks() {
+  const c = cards.find((x) => x.id === openId);
+  if (!c) return;
+  const rows = [
+    ...c.proposals.map((p) => linkRow("Merge into this?", p.id, p.reason,
+      lkBtn("Accept", `Accept: merge #${p.id} into #${c.id}`, () => linkAct(`/api/cards/${c.id}/proposals/${p.id}/accept`), "primary"),
+      lkBtn("Reject", `Reject merging #${p.id}`, () => linkAct(`/api/cards/${c.id}/proposals/${p.id}/reject`)))),
+    c.coveredBy && linkRow("Covered by", c.coveredBy, "This card's work is done by that card. It goes to done with it.",
+      lkBtn("Unmerge", `Unmerge #${c.id} from #${c.coveredBy}`, () => linkAct(`/api/cards/${c.id}/unmerge`))),
+    ...(covers.get(c.id) ?? []).map((x) => linkRow("Covers", x.id, "",
+      lkBtn("Unmerge", `Unmerge #${x.id} from this card`, () => linkAct(`/api/cards/${x.id}/unmerge`)))),
+    ...c.related.map((id) => linkRow("Related", id, "",
+      lkBtn("Remove", `Remove link to #${id}`, () => linkAct(`/api/cards/${c.id}/unlink`, { id })))),
+  ].filter(Boolean);
+  $("#linksBox").hidden = !rows.length;
+  $("#links").replaceChildren(...rows);
 }
 
 function renderAgent() {

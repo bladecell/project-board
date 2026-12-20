@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { boardDir, createCard, initBoard, startAgent } from "./lib";
+import { boardDir, createCard, initBoard, linkCards, proposeMerge, startAgent } from "./lib";
 import { startServer } from "./server";
 
 let root: string, srv: ReturnType<typeof startServer>, base: string;
@@ -170,5 +170,25 @@ describe("question cards", () => {
     expect((await post(`/api/cards/${c.id}/reopen`, "{}")).status).toBe(400);
     await post(`/api/cards/${c.id}/answer`, JSON.stringify({ comment: "yes" }));
     expect(await (await post(`/api/cards/${c.id}/reopen`, "{}")).json()).toMatchObject({ column: "inbox", answer: "", needsYou: true });
+  });
+});
+
+describe("relations", () => {
+  test("accept and reject proposals, unmerge and unlink; refusals are 4xx", async () => {
+    const ids: number[] = [];
+    for (const title of ["target", "a", "b"]) ids.push((await (await post("/api/cards", JSON.stringify({ title }))).json()).id);
+    const [t, a, b] = ids;
+    const d = boardDir(root);
+    proposeMerge(d, t, [a, b], "same fix", { by: "cli" });
+    linkCards(d, t, [b], { by: "cli" });
+    expect((await (await post(`/api/cards/${t}/proposals/${a}/accept`, "{}")).json()).proposals).toEqual([{ id: b, reason: "same fix" }]);
+    const list = await (await fetch(`${base}/api/cards`)).json();
+    expect(list.find((c: any) => c.id === a).coveredBy).toBe(t);
+    expect((await post(`/api/cards/${t}/proposals/${b}/reject`, "{}")).status).toBe(200);
+    expect((await post(`/api/cards/${t}/proposals/${b}/reject`, "{}")).status).toBe(400);
+    expect((await post(`/api/cards/${a}/unmerge`, "{}")).status).toBe(200);
+    expect((await post(`/api/cards/${a}/unmerge`, "{}")).status).toBe(400);
+    expect((await (await post(`/api/cards/${t}/unlink`, JSON.stringify({ id: b }))).json()).related).toEqual([]);
+    expect((await post("/api/cards/999/unmerge", "{}")).status).toBe(404);
   });
 });

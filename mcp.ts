@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
-  appendNotes, boardDir, statusTopic, topicHint, cleanOptions, cleanQuestions, optLabel, claimCard, setSteps, setTicks, createCard, hasBoard, isAgentLive, loadCards, moveCard, sortCards, startAgent, stopAgent, touchAgents, types, updateCard,
+  appendNotes, boardDir, statusTopic, topicHint, cleanOptions, cleanQuestions, optLabel, claimCard, setSteps, setTicks, mergeCards, proposeMerge, linkCards, mergeCheck, sameApproval, approved, relationText, similarCards, createCard, hasBoard, isAgentLive, loadCards, moveCard, sortCards, startAgent, stopAgent, touchAgents, types, updateCard,
   type Card, type Ctx,
 } from "./lib";
 
@@ -30,6 +30,8 @@ const tools = [
   { name: "tick_how_to_verify", description: "Tick How to verify steps on an in-progress or verify card after you ran the whole check and saw it pass on the current build. Pick steps by number (1-based, in order of the tick boxes in How to verify, as board_show shows them) or by exact step text. Never edits step text, never unticks, never moves the card. Leave a step unticked if any part is unrun, blocked or needs the user; say in add_note what each tick rests on.", inputSchema: obj({ id: idProp, steps: { type: "array", minItems: 1, maxItems: 100, items: { type: ["integer", "string"] } } }, ["id", "steps"]) },
   { name: "set_how_to_verify", description: "Append manual checks to How to verify as `- [ ]` lines, one per check. Only for in-progress or verify cards. Existing text is kept; steps already present are skipped.", inputSchema: obj({ id: idProp, steps: { type: "string", maxLength: caps.steps } }, ["id", "steps"]) },
   { name: "add_card", description: "Create a card in inbox for the user to triage. To ask the user a question, pass options (2 to 12 short choices; write \"Label :: one-line reason\" to explain a choice) and recommended (the label of the option you suggest) and optionally multi: true for a pick-several question. The card becomes a decision the user answers in the board (type decision without options or questions is refused); it moves to done on answer. Read the result with board_show (the Answer section).", inputSchema: obj({ title: { type: "string", maxLength: caps.title }, description: { type: "string", maxLength: caps.description }, type: { type: "string", enum: [...types] }, taskId: { type: "string", maxLength: 60, description: "Plan step id, e.g. P2.3. Always set." }, topic: { type: "string", maxLength: 60, description: "Feature or area the card belongs to, e.g. J1979 or OTA. Always set; reuse a topic on the board when the work belongs to it, else name the feature. Never a status like Backlog; \"\" for one-off items." }, phase: { type: "string", maxLength: 60, description: "Old name of topic." }, lane: { type: "string", maxLength: 60, description: "Lane name. Always set." }, needsYou: { type: "boolean" }, options: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12, description: "Choices for the user. Makes the card a decision." }, recommended: { type: "string", maxLength: 300, description: "Label of the option you recommend. Must match an option label." }, multi: { type: "boolean", description: "Let the user pick several options (checkboxes) instead of one (radio)." }, questions: { type: "array", maxItems: 10, description: "Several decisions in one card, shown as tabs and answered together: [{tab, text, options, multi, recommended}]. When one task raises several decisions, put them all here in a single card instead of creating one card per decision. Use instead of options.", items: { type: "object", properties: { tab: { type: "string", maxLength: 40, description: "Short tab name, 1 to 3 words, e.g. \"Database\"." }, text: { type: "string", maxLength: 300 }, options: { type: "array", items: { type: "string", maxLength: 200 }, maxItems: 12 }, multi: { type: "boolean" }, recommended: { type: "string", maxLength: 300 } }, required: ["text"] } } }, ["title", "type", "taskId", "topic", "lane"]) },
+  { name: "merge_cards", description: "Fold cards into one when one piece of work does them all: before work (two cards are the same change) or during it (the fix for `into` also solves another card). Each card in ids becomes covered by `into`: it leaves the board, its How to verify steps are copied to `into` tagged (#id), and it goes to done when `into` does. Approval is kept: a card in the same approval state as `into` (both in plan, or both approved: todo, in-progress, verify) is merged now; otherwise it becomes a merge proposal the user accepts or rejects in the board. Always give the reason.", inputSchema: obj({ into: idProp, ids: { type: "array", minItems: 1, maxItems: 20, items: { type: "integer", minimum: 1 } }, reason: { type: "string", maxLength: 300, description: "Why one piece of work covers these cards." } }, ["into", "ids", "reason"]) },
+  { name: "link_cards", description: "Mark cards as related (two-way, informational: same area, one informs the other). Use merge_cards instead when one piece of work completes both.", inputSchema: obj({ id: idProp, related: { type: "array", minItems: 1, maxItems: 20, items: { type: "integer", minimum: 1 } } }, ["id", "related"]) },
   { name: "add_note", description: "Append a line to a card's verify notes.", inputSchema: obj({ id: idProp, text: { type: "string", maxLength: caps.text } }, ["id", "text"]) },
   { name: "release_card", description: "Clear the agent marker and leave the card in its column.", inputSchema: obj({ id: idProp }, ["id"]) },
 ];
@@ -40,6 +42,8 @@ const argId = (a: Json) => {
   const v = typeof a.id === "string" && /^\d{1,9}$/.test(a.id) ? Number(a.id) : a.id;
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : refuse("id must be a positive integer");
 };
+const argIds = (v: unknown, name: string) =>
+  Array.isArray(v) && v.length && v.length <= 20 && v.every((x) => Number.isSafeInteger(x) && (x as number) > 0) ? [...new Set(v as number[])] : refuse(`${name} must be a list of 1 to 20 card ids`);
 const argStr = (a: Json, k: keyof typeof caps | string, max: number, required = true) => {
   const v = a[k];
   if (v === undefined || v === null) return required ? refuse(`${k} is required`) : "";
@@ -63,21 +67,22 @@ export function createMcp(root: string, suffix = () => randomBytes(2).toString("
   const run: Record<string, (a: Json) => Reply> = {
     board_list(a) {
       const col = argStr(a, "column", 20, false);
-      const cards = sortCards(loadCards(dir)).filter((c) => (col ? c.column === col : c.column !== "done"));
+      const cards = sortCards(loadCards(dir)).filter((c) => !c.coveredBy && (col ? c.column === col : c.column !== "done"));
       if (col && !["inbox", "planned", "todo", "in-progress", "verify", "done"].includes(col)) refuse(`unknown column "${col}"`);
       return text(cards.length ? cards.map(line).join("\n") : "(no cards)", { cards: cards.map(brief) });
     },
     board_show(a) {
       const c = find(argId(a));
       const { file, ...rest } = c;
-      return text(`${line(c)}\n\n${c.description}${c.questions.length ? `\n\nQuestions:\n${c.questions.map((q, i) => `${i + 1}. ${q.tab ? `[${q.tab}] ` : ""}${q.text}${q.options.length ? ` (${q.multi ? "pick several" : "pick one"})` : ""}${q.options.map((o) => `\n   - ${o}${optLabel(o) === q.recommended ? " (recommended)" : ""}`).join("")}`).join("\n")}` : ""}${c.options.length ? `\n\nOptions (${c.multi ? "pick several" : "pick one"}):\n${c.options.map((o) => `- ${o}${optLabel(o) === c.recommended ? " (recommended)" : ""}`).join("\n")}` : ""}${c.answer ? `\n\nAnswer:\n${c.answer}` : ""}\n\nVerify notes:\n${c.verifyNotes || "(none)"}\n\nHow to verify:\n${c.howToVerify || "(none)"}\n\nHistory:\n${c.history.map((h) => `${h.at} ${h.text} (${h.by})`).join("\n") || "(none)"}`, rest as unknown as Json);
+      return text(`${line(c)}\n\n${c.description}${c.questions.length ? `\n\nQuestions:\n${c.questions.map((q, i) => `${i + 1}. ${q.tab ? `[${q.tab}] ` : ""}${q.text}${q.options.length ? ` (${q.multi ? "pick several" : "pick one"})` : ""}${q.options.map((o) => `\n   - ${o}${optLabel(o) === q.recommended ? " (recommended)" : ""}`).join("")}`).join("\n")}` : ""}${c.options.length ? `\n\nOptions (${c.multi ? "pick several" : "pick one"}):\n${c.options.map((o) => `- ${o}${optLabel(o) === c.recommended ? " (recommended)" : ""}`).join("\n")}` : ""}${c.answer ? `\n\nAnswer:\n${c.answer}` : ""}${(() => { const r = relationText(loadCards(dir), c); return r ? `\n\nLinks:\n${r}` : ""; })()}\n\nVerify notes:\n${c.verifyNotes || "(none)"}\n\nHow to verify:\n${c.howToVerify || "(none)"}\n\nHistory:\n${c.history.map((h) => `${h.at} ${h.text} (${h.by})`).join("\n") || "(none)"}`, rest as unknown as Json);
     },
     next_card() {
-      const c = sortCards(loadCards(dir)).find((x) => x.column === "todo" && !heldByOther(x));
+      const c = sortCards(loadCards(dir)).find((x) => x.column === "todo" && !x.coveredBy && !heldByOther(x));
       return c ? text(line(c), brief(c)) : text("no cards in todo");
     },
     claim_card(a) {
       const c = find(argId(a));
+      if (c.coveredBy) refuse(`card ${c.id} is covered by #${c.coveredBy}; work on #${c.coveredBy} instead`);
       guardOther(c);
       const out = claimCard(dir, c.id, label, ctx(), true);
       return text(`claimed ${line(out)}`, brief(out));
@@ -113,6 +118,32 @@ export function createMcp(root: string, suffix = () => randomBytes(2).toString("
         return text(out.howToVerify === c.howToVerify ? `already ticked: ${line(out)}` : `ticked on ${line(out)}`, brief(out));
       } catch (e) { return refuse((e as Error).message); }
     },
+    merge_cards(a) {
+      const into = argId({ id: a.into });
+      const ids = argIds(a.ids, "ids");
+      const reason = argStr(a, "reason", 300);
+      const all = loadCards(dir);
+      try { mergeCheck(all, into, ids); } catch (e) { refuse((e as Error).message); }
+      const target = find(into);
+      guardOther(target);
+      const now = ids.map((id) => all.find((c) => c.id === id)!);
+      for (const s of now) guardOther(s);
+      const merge = now.filter((s) => sameApproval(s, target)).map((s) => s.id);
+      const propose = now.filter((s) => !sameApproval(s, target)).map((s) => s.id);
+      if (merge.length) mergeCards(dir, into, merge, reason, ctx());
+      if (propose.length) proposeMerge(dir, into, propose, reason, ctx());
+      const out = find(into);
+      const said = [merge.length && `merged ${merge.map((n) => `#${n}`).join(", ")} into #${into}`, propose.length && `proposed ${propose.map((n) => `#${n}`).join(", ")} for the user to accept (approval differs: merging would ${approved(target) ? "start unapproved work" : "send approved work back to plan"})`].filter(Boolean).join("; ");
+      return text(`${said}. ${line(out)}`, { ...brief(out), merged: merge, proposed: propose });
+    },
+    link_cards(a) {
+      const id = argId(a);
+      const ids = argIds(a.related, "related");
+      try {
+        const out = linkCards(dir, id, ids, ctx());
+        return text(`related: ${line(out)} <-> ${out.related.map((n) => `#${n}`).join(", ")}`, { ...brief(out), related: out.related });
+      } catch (e) { return refuse((e as Error).message); }
+    },
     add_card(a) {
       const title = argStr(a, "title", caps.title);
       const description = argStr(a, "description", caps.description, false);
@@ -132,8 +163,9 @@ export function createMcp(root: string, suffix = () => randomBytes(2).toString("
       if (!(types as readonly unknown[]).includes(type)) refuse(`type must be one of ${types.join(", ")}`);
       if (type === "decision" && !options.length && !questions.length) refuse('a decision needs options (2 to 12 choices, "Label :: one-line reason") or questions ([{text, options, multi, recommended}]) so the user gets a form; never leave the choices only in the title or description');
       if (a.needsYou !== undefined && typeof a.needsYou !== "boolean") refuse("needsYou must be a boolean");
+      const similar = similarCards(loadCards(dir), title);
       const c = createCard(dir, { title, description, type, column: "inbox", needsYou: a.needsYou === true || options.length > 0 || questions.length > 0, options, questions, ...(a.taskId !== undefined && { taskId: argStr(a, "taskId", 60, false) }), phase: topic, ...(a.lane !== undefined && { lane: argStr(a, "lane", 60, false) }), recommended, multi: a.multi === true }, ctx());
-      return text(`created ${line(c)}`, brief(c));
+      return text(`created ${line(c)}${similar.length ? `\nSimilar open cards (check for overlap; merge_cards or link_cards if they are one piece of work): ${similar.map((x) => `#${x.id} ${x.title} [${x.column}]`).join("; ")}` : ""}`, { ...brief(c), ...(similar.length && { similar: similar.map((x) => x.id) }) });
     },
     add_note(a) {
       const id = argId(a);
@@ -172,7 +204,7 @@ export function createMcp(root: string, suffix = () => randomBytes(2).toString("
           protocolVersion: v,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "board", version: "1.0.0" },
-          instructions: "Local kanban board. Use next_card, claim_card, add_note, move_to_verify. Manual checks for the user go in How to verify as `- [ ]` lines (howToVerify / set_how_to_verify), not in notes. To ask the user a question use add_card with options (multi: true for pick-several), or, when the work raises several decisions at once, ONE card with questions (one tab per decision, each with a short tab name) rather than one card per question; never put the choices only in the title or description; always set type, topic, lane and taskId on new cards (topic = the feature or area, never a status like Backlog); read the answer with board_show. Agents cannot move cards to todo, planned or done.",
+          instructions: "Local kanban board. Use next_card, claim_card, add_note, move_to_verify. Manual checks for the user go in How to verify as `- [ ]` lines (howToVerify / set_how_to_verify), not in notes. To ask the user a question use add_card with options (multi: true for pick-several), or, when the work raises several decisions at once, ONE card with questions (one tab per decision, each with a short tab name) rather than one card per question; never put the choices only in the title or description; when one piece of work completes several cards, merge_cards them (reason required; across approval states it becomes a proposal for the user), and link_cards for related cards; always set type, topic, lane and taskId on new cards (topic = the feature or area, never a status like Backlog); read the answer with board_show. Agents cannot move cards to todo, planned or done.",
         });
       }
       case "ping": return ok(m.id, {});

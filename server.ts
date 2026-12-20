@@ -1,7 +1,7 @@
 import { mkdirSync, watch } from "node:fs";
 import { join } from "node:path";
 import { getCommits, linkCommits } from "./commits";
-import { answerCard, reopenCard, taskCounts, isAgentLive, AGENT_LIVE_MS, atomicWrite, createCard, deleteCard, loadCards, moveCard, sortCards, updateCard, columns, type Card } from "./lib";
+import { answerCard, reopenCard, mergeCards, unmergeCard, rejectProposal, linkCards, taskCounts, isAgentLive, AGENT_LIVE_MS, atomicWrite, createCard, deleteCard, loadCards, moveCard, sortCards, updateCard, columns, type Card } from "./lib";
 
 const ui = { by: "ui" } as const;
 const maxJson = 1_000_000;
@@ -92,6 +92,24 @@ export function startServer(dir: string, port: number, name: string) {
 
     const am = m === "POST" && /^\/api\/cards\/(\d{1,9})\/answer$/.exec(p);
     if (am) return json(publicCard(answerCard(dir, cardId(am[1]), await readJson(req), ui)));
+
+    // Relations: lib refusals are the user's mistakes (400), not server faults.
+    const rel = m === "POST" && /^\/api\/cards\/(\d{1,9})\/(unmerge|unlink|proposals\/(\d{1,9})\/(accept|reject))$/.exec(p);
+    if (rel) {
+      const id = cardId(rel[1]);
+      const b = rel[2] === "unlink" ? await readJson(req) : {};
+      try {
+        if (rel[2] === "unmerge") return json(publicCard(unmergeCard(dir, id, ui)));
+        if (rel[2] === "unlink") return json(publicCard(linkCards(dir, id, [Number(b.id)], ui, true)));
+        const src = cardId(rel[3]!);
+        if (rel[4] === "reject") return json(publicCard(rejectProposal(dir, id, src, ui)));
+        const prop = loadCards(dir).find((c) => c.id === id)?.proposals.find((x) => x.id === src);
+        if (!prop) throw new Error(`no merge proposal for #${src} on card ${id}`);
+        return json(publicCard(mergeCards(dir, id, [src], prop.reason, ui)));
+      } catch (e) {
+        throw new HttpError(/^no card/.test((e as Error).message) ? 404 : 400, (e as Error).message);
+      }
+    }
 
     const rm = m === "POST" && /^\/api\/cards\/(\d{1,9})\/reopen$/.exec(p);
     if (rm) return json(publicCard(reopenCard(dir, cardId(rm[1]), ui)));

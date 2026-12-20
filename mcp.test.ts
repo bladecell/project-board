@@ -56,7 +56,7 @@ describe("protocol", () => {
   });
   test("tools/list names the nine tools with object schemas", () => {
     const tools = rpc(createMcp(root), "tools/list").result.tools;
-    expect(tools.map((t: any) => t.name).sort()).toEqual(["add_card", "add_note", "board_list", "board_show", "claim_card", "move_to_verify", "next_card", "release_card", "set_how_to_verify", "tick_how_to_verify"]);
+    expect(tools.map((t: any) => t.name).sort()).toEqual(["add_card", "add_note", "board_list", "board_show", "claim_card", "link_cards", "merge_cards", "move_to_verify", "next_card", "release_card", "set_how_to_verify", "tick_how_to_verify"]);
     for (const t of tools) expect(t.inputSchema.type).toBe("object");
   });
   test("unknown tool and bad arguments are protocol errors", () => {
@@ -231,6 +231,51 @@ describe("claim parity with board start", () => {
     expect(call(m, "claim_card", { id: v.id }).isError).toBeUndefined();
     expect(card(v.id)).toMatchObject({ column: "in-progress", agent: "claude-code-ab12" });
     for (const col of ["inbox", "planned"]) expect(call(m, "claim_card", { id: mk(col, col).id }).content[0].text).toContain("not approved");
+  });
+});
+
+describe("merge and link", () => {
+  test("merge_cards merges within the same approval state and proposes across it", () => {
+    const m = hello();
+    const t = mk("target", "todo"), same = mk("also todo", "todo"), plan = mk("in plan", "inbox");
+    const r = call(m, "merge_cards", { into: t.id, ids: [same.id, plan.id], reason: "one fix" });
+    expect(r.isError).toBeUndefined();
+    expect(r.structuredContent).toMatchObject({ merged: [same.id], proposed: [plan.id] });
+    expect(r.content[0].text).toContain("start unapproved work");
+    expect(card(same.id).coveredBy).toBe(t.id);
+    expect(card(plan.id).coveredBy).toBe(0);
+    expect(card(t.id).proposals).toEqual([{ id: plan.id, reason: "one fix" }]);
+    const p1 = mk("p1", "inbox"), p2 = mk("p2", "planned");
+    expect(call(m, "merge_cards", { into: p1.id, ids: [p2.id], reason: "dup" }).structuredContent.merged).toEqual([p2.id]);
+  });
+  test("covered cards leave board_list and next_card; claiming one is refused; board_show lists links", () => {
+    const m = hello();
+    const t = mk("target", "todo"), s = mk("source", "todo");
+    call(m, "merge_cards", { into: t.id, ids: [s.id], reason: "same" });
+    expect(call(m, "board_list", {}).structuredContent.cards.map((c: any) => c.id)).toEqual([t.id]);
+    expect(call(m, "claim_card", { id: s.id }).content[0].text).toContain(`work on #${t.id} instead`);
+    expect(call(m, "board_show", { id: t.id }).content[0].text).toContain(`Covers: #${s.id} source [todo]`);
+    expect(call(m, "board_show", { id: s.id }).content[0].text).toContain(`Covered by: #${t.id} target`);
+  });
+  test("merge_cards needs a reason and valid ids; refuses a card held by another agent", () => {
+    const m = hello();
+    const t = mk("t", "todo"), s = mk("s", "todo");
+    expect(call(m, "merge_cards", { into: t.id, ids: [s.id] }).isError).toBe(true);
+    expect(call(m, "merge_cards", { into: t.id, ids: [], reason: "x" }).isError).toBe(true);
+    expect(call(m, "merge_cards", { into: t.id, ids: [t.id], reason: "x" }).isError).toBe(true);
+    startAgent(dir, s.id, "other-1", ui, true);
+    moveCard(dir, s.id, "in-progress", null, undefined, ui);
+    startAgent(dir, s.id, "other-1", ui, true);
+    expect(call(m, "merge_cards", { into: t.id, ids: [s.id], reason: "x" }).content[0].text).toContain("held by another live agent");
+  });
+  test("link_cards links both ways; add_card reports similar open cards", () => {
+    const m = hello();
+    const a = mk("ISO-TP short consecutive frame aborts message", "inbox"), b = mk("b", "todo");
+    expect(call(m, "link_cards", { id: a.id, related: [b.id] }).structuredContent.related).toEqual([b.id]);
+    expect(card(b.id).related).toEqual([a.id]);
+    const r = call(m, "add_card", { title: "ISO-TP: consecutive frame too short aborts the message" });
+    expect(r.content[0].text).toContain(`Similar open cards`);
+    expect(r.structuredContent.similar).toEqual([a.id]);
   });
 });
 
