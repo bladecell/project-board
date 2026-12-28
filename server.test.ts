@@ -19,7 +19,24 @@ beforeAll(() => {
 afterAll(() => { srv.close(); rmSync(root, { recursive: true, force: true }); });
 
 describe("server", () => {
-  test("create, list, move, update, delete", async () => {
+  test("retired contour wallpaper URLs return not found", async () => {
+    for (const theme of ["light", "dark"]) {
+      expect((await fetch(`${base}/contour-${theme}.svg`)).status).toBe(404);
+    }
+  });
+
+  test("serves bundled same-origin icons and rejects unknown icon paths", async () => {
+    for (const name of ["magnifying-glass", "plus", "xmark", "copy", "arrow-right-to-bracket", "moon", "bell", "box-archive", "circle-check", "shapes", "signal-bars", "tag", "hashtag", "chevron-down"]) {
+      const icon = await fetch(`${base}/icons/${name}.svg`);
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get("content-type")).toStartWith("image/svg+xml");
+      expect(await icon.text()).toContain("<path");
+    }
+    expect((await fetch(`${base}/icons/not-an-icon.svg`)).status).toBe(404);
+    expect((await fetch(`${base}/icons/copy.png`)).status).toBe(404);
+  });
+
+  test("create, list, move, update; DELETE is no longer available", async () => {
     const c = await (await post("/api/cards", JSON.stringify({ title: "hello" }))).json();
     expect(c).toMatchObject({ id: 1, column: "inbox" });
     const moved = await (await post("/api/cards/1/move", JSON.stringify({ column: "todo" }))).json();
@@ -27,7 +44,6 @@ describe("server", () => {
     const put = await fetch(`${base}/api/cards/1`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ blocked: true }) });
     expect((await put.json()).blocked).toBe(true);
     expect((await (await fetch(`${base}/api/cards`)).json())).toHaveLength(1);
-    expect((await fetch(`${base}/api/cards/1`, { method: "DELETE" })).status).toBe(200);
     expect((await fetch(`${base}/api/cards/1`, { method: "DELETE" })).status).toBe(404);
   });
 
@@ -70,13 +86,61 @@ describe("server", () => {
     expect(c.history).toMatchObject([{ text: "created", by: "ui" }]);
     const put = await fetch(`${base}/api/cards/${c.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ phase: "P9", history: [], updated: "1999-01-01T00:00:00Z" }) });
     const u = await put.json();
-    expect(u.history.map((h: { text: string }) => h.text)).toEqual(["created", "topic (none) → P9"]);
+    expect(u.history.map((h: { text: string }) => h.text)).toEqual(["created", "label (none) → P9"]);
     expect(u.updated).not.toBe("1999-01-01T00:00:00Z");
     expect(u).not.toHaveProperty("file");
     const mv = await (await post(`/api/cards/${c.id}/move`, JSON.stringify({ column: "verify" }))).json();
     expect(mv.history.at(-1)).toMatchObject({ text: "moved inbox → verify", by: "ui" });
     const noop = await (await post(`/api/cards/${c.id}/move`, JSON.stringify({ column: "verify" }))).json();
     expect(noop.history).toHaveLength(3);
+  });
+
+  test("archive and unarchive retain column/history and are reflected in list and details", async () => {
+    const c = await (await post("/api/cards", JSON.stringify({ title: "archivable", column: "verify", label: "J1", priority: "high" }))).json();
+    expect(c).toMatchObject({ label: "J1", priority: "high", archived: false });
+    const archivedResponse = await post(`/api/cards/${c.id}/archive`, "{}");
+    expect(archivedResponse.status).toBe(200);
+    const archived = await archivedResponse.json();
+    expect(archived).toMatchObject({ archived: true, column: "verify" });
+    expect(archived.history.at(-1).text).toBe("archived");
+    expect((await (await fetch(`${base}/api/cards/${c.id}`)).json()).archived).toBe(true);
+    const list = await (await fetch(`${base}/api/cards`)).json();
+    expect(list.find((x: { id: number }) => x.id === c.id)).toMatchObject({ archived: true, column: "verify" });
+    const restoredResponse = await post(`/api/cards/${c.id}/unarchive`, "{}");
+    expect(restoredResponse.status).toBe(200);
+    const restored = await restoredResponse.json();
+    expect(restored).toMatchObject({ archived: false, column: "verify" });
+    expect(restored.history.slice(-2).map((h: { text: string }) => h.text)).toEqual(["archived", "unarchived"]);
+  });
+
+  test("PUT supports partial priority and canonical label overrides phase/topic aliases", async () => {
+    const c = await (await post("/api/cards", JSON.stringify({ title: "label update" }))).json();
+    const put = (body: object) => fetch(`${base}/api/cards/${c.id}`, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const priority = await (await put({ priority: "urgent" })).json();
+    expect(priority).toMatchObject({ priority: "urgent", label: "" });
+    const aliases = await (await put({ phase: "old", topic: "alias", label: "canonical" })).json();
+    expect(aliases.label).toBe("canonical");
+    expect((await (await put({ topic: "topic-alias" })).json()).label).toBe("topic-alias");
+    expect((await (await put({ phase: "phase-alias" })).json()).label).toBe("phase-alias");
+    const nullLabel = await put({ label: null, phase: "Todo" });
+    expect(nullLabel.status).toBe(400);
+    expect((await nullLabel.json()).error).toBe("label must be a string");
+    const missing = await fetch(`${base}/api/cards/99999`, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Todo" }),
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  test("archived moves and generic column updates are reported as client conflicts", async () => {
+    const c = await (await post("/api/cards", JSON.stringify({ title: "archived move", column: "todo" }))).json();
+    expect((await post(`/api/cards/${c.id}/archive`, "{}")).status).toBe(200);
+    const move = await post(`/api/cards/${c.id}/move`, JSON.stringify({ column: "verify" }));
+    expect(move.status).toBe(400);
+    expect((await move.json()).error).toBe(`card ${c.id} is archived; unarchive it first`);
+    const put = await fetch(`${base}/api/cards/${c.id}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ column: "verify" }) });
+    expect(put.status).toBe(400);
   });
 });
 

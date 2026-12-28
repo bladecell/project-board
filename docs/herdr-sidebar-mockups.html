@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Board · Herdr sidebar studies</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #141615; color: #e9ebe5; font: 14px/1.5 system-ui, sans-serif }
+  main { max-width: 1320px; margin: auto; padding: clamp(16px,4vw,48px) }
+  h1,h2,h3,p { margin: 0 }
+  h1 { font-size: clamp(25px,4vw,38px); letter-spacing: -.035em }
+  .intro,.caption,.muted { color: #b7bcb3 }
+  .intro { margin: 6px 0 28px }
+  .studies { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 20px }
+  article { min-width: 0 }
+  h2 { font-size: 15px; margin-bottom: 8px }
+  .caption { margin-top: 10px }
+  .panel { height: 525px; display: flex; flex-direction: column; background: #1b1e1b; border: 1px solid #474d45; border-radius: 8px; overflow: hidden }
+  .toolbar,.head,.tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 10px; border-bottom: 1px solid #474d45 }
+  .toolbar { justify-content: flex-end; background: #202420 }
+  .toolbar span,.tabs span { padding: 5px 8px }
+  .active { background: #364238; color: #dcf4d9; border-radius: 4px }
+  .head { justify-content: space-between; padding-block: 10px }
+  .head strong { font-size: 16px }
+  button { font: inherit; color: inherit; background: #282e27; border: 1px solid #575f54; border-radius: 4px; padding: 5px 9px; min-height: 44px; cursor: pointer }
+  :focus-visible { outline: 2px solid #c9efbc; outline-offset: -2px }
+  .scroll { padding: 12px; overflow: auto; overflow-wrap: anywhere }
+  .lane + .lane { margin-top: 16px }
+  h3 { font-size: 13px; padding: 0 0 5px; border-bottom: 1px solid #474d45; margin-bottom: 6px }
+  .card { padding: 8px 10px; background: #242924; border: 1px solid #474d45; border-radius: 5px; margin-bottom: 6px }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #c1c7bb; font: 12px/1.5 ui-monospace, monospace }
+  .meta b { color: #f2cf9a }
+  .card strong { display: block; font-size: 14px; margin-top: 2px }
+  .detail h3 { font-size: 21px; border: 0; padding: 10px 0 0 }
+  .detail p { margin: 10px 0 }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; padding: 10px 0; border-block: 1px solid #474d45 }
+  dt { color: #b7bcb3 } dd { margin: 0 }
+  ul { padding-left: 20px }
+  .list-button { display: block; width: 100%; text-align: left }
+  [hidden] { display: none !important }
+</style>
+<main>
+  <h1>Project Board in the Herdr sidebar</h1>
+  <p class="intro">Three layouts for the same narrow panel. Fixture cards, not live project data.</p>
+  <div class="studies">
+    <article>
+      <h2>01 · Stacked lanes</h2>
+      <div class="panel">
+        <div class="toolbar"><span>Files</span><span>Changes</span><span class="active">Board</span></div>
+        <div class="head"><strong>Sample project</strong><span class="muted">All statuses</span></div>
+        <div class="scroll">
+          <section class="lane"><h3>In progress <span class="muted">· 2</span></h3>
+            <div class="card"><div class="meta">#28 <b>High</b> Capture</div><strong>Keep timestamps on imported frames</strong></div>
+            <div class="card"><div class="meta">#31 Medium Export</div><strong>Include filters in the CSV header</strong></div>
+          </section>
+          <section class="lane"><h3>Verify <span class="muted">· 1</span></h3>
+            <div class="card"><div class="meta">#24 Medium Playback</div><strong>Check playback after reconnect</strong></div>
+          </section>
+          <section class="lane"><h3>Todo <span class="muted">· 1</span></h3>
+            <div class="card"><div class="meta">#32 Low Capture</div><strong>Document the empty capture state</strong></div>
+          </section>
+        </div>
+      </div>
+      <p class="caption">One scroll surface. Best for seeing work across statuses without switching views.</p>
+    </article>
+    <article>
+      <h2>02 · One lane at a time</h2>
+      <div class="panel">
+        <div class="toolbar"><span>Files</span><span>Changes</span><span class="active">Board</span></div>
+        <div class="head"><strong>Sample project</strong><label>Status <select id="lane" aria-label="Status" style="font:inherit; min-height:44px; background:#282e27; color:inherit"><option>In progress</option><option>Verify</option><option>Todo</option><option>Plan</option><option>Done</option></select></label></div>
+        <div class="scroll">
+          <section data-lane="In progress"><h3>In progress · 2 cards</h3>
+            <div class="card"><div class="meta">#28 <b>High</b> Capture</div><strong>Keep timestamps on imported frames</strong></div>
+            <div class="card"><div class="meta">#31 Medium Export</div><strong>Include filters in the CSV header</strong></div>
+          </section>
+          <section data-lane="Verify" hidden><h3>Verify · 1 card</h3><div class="card"><div class="meta">#24 Medium Playback</div><strong>Check playback after reconnect</strong></div></section>
+          <section data-lane="Todo" hidden><h3>Todo · 1 card</h3><div class="card"><div class="meta">#32 Low Capture</div><strong>Document the empty capture state</strong></div></section>
+          <section data-lane="Plan" hidden><h3>Plan · 0 cards</h3><p class="muted">No cards in Plan.</p></section>
+          <section data-lane="Done" hidden><h3>Done · 0 cards</h3><p class="muted">No cards in Done.</p></section>
+        </div>
+      </div>
+      <p class="caption">Use the status picker to focus on one lane. Less scrolling, but no cross-lane overview.</p>
+    </article>
+    <article>
+      <h2>03 · List and detail</h2>
+      <div class="panel">
+        <div class="toolbar"><span>Files</span><span>Changes</span><span class="active">Board</span></div>
+        <div class="head"><strong>Sample project</strong><button id="back" hidden>Back to board</button></div>
+        <div class="scroll" id="list" hidden>
+          <h3>In progress</h3>
+          <button class="card list-button" id="open"><span class="meta">#28 <b>High</b> Capture</span><strong>Keep timestamps on imported frames</strong></button>
+        </div>
+        <div class="scroll detail" id="detail">
+          <div class="meta">#28 <b>High</b> Capture</div>
+          <h3>Keep timestamps on imported frames</h3>
+          <dl><dt>Status</dt><dd>In progress</dd><dt>Priority</dt><dd>High</dd><dt>Label</dt><dd>Capture</dd></dl>
+          <p>Preserve the original capture timestamp when importing a frame log so playback uses the recorded spacing.</p>
+          <strong>Acceptance checks</strong>
+          <ul><li>Keep the original timestamp on every imported frame.</li><li>Show a clear error for a missing timestamp.</li></ul>
+        </div>
+      </div>
+      <p class="caption">Card details take the full width. Try Back to board, then reopen the sample card.</p>
+    </article>
+  </div>
+</main>
+<script>
+  const lane = document.querySelector('#lane');
+  lane.addEventListener('change', () => {
+    for (const section of document.querySelectorAll('[data-lane]')) section.hidden = section.dataset.lane !== lane.value;
+  });
+  const list = document.querySelector('#list');
+  const detail = document.querySelector('#detail');
+  const back = document.querySelector('#back');
+  const open = document.querySelector('#open');
+  function showDetail(show) {
+    list.hidden = show;
+    detail.hidden = !show;
+    back.hidden = !show;
+    (show ? back : open).focus();
+  }
+  back.hidden = false;
+  back.addEventListener('click', () => showDetail(false));
+  open.addEventListener('click', () => showDetail(true));
+  document.querySelector('.detail').closest('article').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !detail.hidden) showDetail(false);
+  });
+</script>
+</html>

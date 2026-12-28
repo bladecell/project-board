@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync, appendFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { countTasks, listToTasks, splitInlineTasks } from "./public/markdown.js";
 
 export const columns = ["inbox", "planned", "todo", "in-progress", "verify", "done"] as const;
 export const types = ["bug", "feature", "task", "decision"] as const;
+export const priorities = ["none", "low", "medium", "high", "urgent"] as const;
 export type Column = (typeof columns)[number];
 export type CardType = (typeof types)[number];
+export type Priority = (typeof priorities)[number];
 
 export type Source = "ui" | "cli" | `mcp:${string}`;
 export type Ctx = { by: Source; now?: Date };
@@ -18,8 +20,9 @@ export type Card = {
   order: number;
   type: CardType;
   taskId: string;
-  phase: string;
-  lane: string;
+  label: string;
+  priority: Priority;
+  archived: boolean;
   needsYou: boolean;
   blocked: boolean;
   title: string;
@@ -110,8 +113,9 @@ export function parseCard(file: string, text: string): Card | null {
     order: Number.isFinite(order) && meta.order !== "" && meta.order !== undefined ? order : 0,
     type: isType(meta.type) ? meta.type : "task",
     taskId: meta.taskId ?? "",
-    phase: meta.phase ?? "",
-    lane: meta.lane ?? "",
+    label: meta.label ?? meta.phase ?? "",
+    priority: priorities.includes(meta.priority as Priority) ? meta.priority as Priority : "none",
+    archived: meta.archived === "true",
     needsYou: meta.needsYou === "true",
     blocked: meta.blocked === "true",
     title: meta.title || file.replace(/^\d+-|\.md$/g, "") || "untitled",
@@ -137,8 +141,9 @@ export function parseCard(file: string, text: string): Card | null {
 export function serializeCard(c: Card): string {
   const head = [`column: ${c.column}`, `order: ${c.order}`, `type: ${c.type}`];
   if (c.taskId) head.push(`taskId: ${oneLine(c.taskId)}`);
-  if (c.phase) head.push(`phase: ${oneLine(c.phase)}`);
-  if (c.lane) head.push(`lane: ${oneLine(c.lane)}`);
+  if (c.label) head.push(`label: ${oneLine(c.label)}`);
+  if (c.priority !== "none") head.push(`priority: ${c.priority}`);
+  if (c.archived) head.push("archived: true");
   if (c.created) head.push(`created: ${c.created}`);
   if (c.updated) head.push(`updated: ${c.updated}`);
   if (c.agent) head.push(`agent: ${oneLine(c.agent)}`, ...(c.agentAt ? [`agentAt: ${c.agentAt}`] : []));
@@ -299,7 +304,13 @@ export function applyPatch(c: Card, p: Record<string, unknown>): Card {
     if (!isType(p.type)) throw new Error("invalid type");
     out.type = p.type;
   }
-  for (const k of ["taskId", "phase", "lane"] as const) if (k in p) out[k] = oneLine(str(p[k], k, 60));
+  if ("taskId" in p) out.taskId = oneLine(str(p.taskId, "taskId", 60));
+  const labelKey = ["label", "phase", "topic"].find((k) => k in p); // phase, topic: old names
+  if (labelKey) out.label = oneLine(str(p[labelKey], labelKey, 60));
+  if ("priority" in p) {
+    if (!priorities.includes(p.priority as Priority)) throw new Error("invalid priority");
+    out.priority = p.priority as Priority;
+  }
   for (const k of ["needsYou", "blocked"] as const) {
     if (k in p) {
       if (typeof p[k] !== "boolean") throw new Error(`${k} must be boolean`);
@@ -321,11 +332,11 @@ export function applyPatch(c: Card, p: Record<string, unknown>): Card {
   return out;
 }
 
-// A topic is what the card is about (J1979, OTA, UI), never a status: the column already says that.
-export const statusTopic = (t: string) => /^(backlog|inbox|plan|planned|todo|to-do|in[- ]progress|verify|done|later|someday)$/i.test(t.trim());
-export const topicHint = 'topic is the feature or area the card belongs to (e.g. "J1979", "OTA"), not a status like "Backlog"; leave it empty for work that fits no topic';
+// A label is what the card is about (J1979, OTA, UI), never a status: the column already says that.
+export const statusLabel = (t: string) => /^(backlog|inbox|plan|planned|todo|to-do|in[- ]progress|verify|done|later|someday)$/i.test(t.trim());
+export const labelHint = 'label is the feature or area the card belongs to (e.g. "J1979", "OTA"), not a status like "Backlog"; leave it empty for work that fits no label';
 
-const material = ["column", "type", "taskId", "phase", "lane", "needsYou", "blocked", "title", "description", "verifyNotes", "howToVerify"] as const;
+const material = ["column", "type", "taskId", "label", "priority", "archived", "needsYou", "blocked", "title", "description", "verifyNotes", "howToVerify"] as const;
 const none = (v: string) => v || "(none)";
 // ticking a checkbox is not a notes edit: compare with every task mark normalised
 const untick = (s: string) => s.replace(/^([ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[[xX]\]/gm, "$1[ ]");
@@ -342,9 +353,11 @@ function diffEvents(a: Card, b: Card): string[] {
     if (a[k] !== b[k]) ev.push(`${label} ${b[k] ? "set" : "cleared"}`);
   }
   if (a.type !== b.type) ev.push(`type ${a.type} → ${b.type}`);
-  for (const k of ["title", "phase", "taskId", "lane"] as const) {
-    if (a[k] !== b[k]) ev.push(`${k === "phase" ? "topic" : k} ${none(a[k])} → ${none(b[k])}`);
+  for (const k of ["title", "label", "taskId"] as const) {
+    if (a[k] !== b[k]) ev.push(`${k} ${none(a[k])} → ${none(b[k])}`);
   }
+  if (a.priority !== b.priority) ev.push(`priority ${a.priority} → ${b.priority}`);
+  if (a.archived !== b.archived) ev.push(b.archived ? "archived" : "unarchived");
   if (untick(a.verifyNotes) !== untick(b.verifyNotes)) ev.push("verify notes updated");
   if (a.options.join("\n") !== b.options.join("\n") || a.multi !== b.multi || a.recommended !== b.recommended || JSON.stringify(a.questions) !== JSON.stringify(b.questions)) ev.push("options updated");
   if (a.answer !== b.answer) ev.push(b.answer ? "answered" : "answer cleared");
@@ -408,7 +421,7 @@ export function createCard(dir: string, input: Record<string, unknown>, ctx: Ctx
   const cards = loadCards(dir);
   const id = nextId(cards);
   const base = applyPatch({
-    id, file: "", column: "inbox", order: 0, type: "task", taskId: "", phase: "", lane: "",
+    id, file: "", column: "inbox", order: 0, type: "task", taskId: "", label: "", priority: "none", archived: false,
     needsYou: false, blocked: false, title: "", description: "", verifyNotes: "", howToVerify: "", options: [], recommended: "", multi: false, questions: [], answer: "",
     created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [],
   }, input);
@@ -423,6 +436,7 @@ export function updateCard(dir: string, id: number, patch: Record<string, unknow
   const old = cards.find((c) => c.id === id);
   if (!old) throw new Error(`no card ${id}`);
   let next = applyPatch(old, patch);
+  if (old.archived && next.column !== old.column) assertUnarchived(old);
   if (!isBacklog(old.column) && isBacklog(next.column)) {
     next = { ...next, order: nextBacklogOrder(cards) };
   }
@@ -436,6 +450,7 @@ export function moveCard(dir: string, id: number, column: Column, beforeId: numb
   const cards = loadCards(dir);
   const old = cards.find((c) => c.id === id);
   if (!old) throw new Error(`no card ${id}`);
+  assertUnarchived(old);
   const changed = placeCard(cards, id, column, beforeId);
   let moved = changed.find((c) => c.id === id) ?? old;
   if (notes) moved = appendNotes(moved, notes);
@@ -456,6 +471,7 @@ export function answerCard(dir: string, id: number, input: Record<string, unknow
   const cards = loadCards(dir);
   const old = cards.find((c) => c.id === id);
   if (!old) throw new Error(`no card ${id}`);
+  assertUnarchived(old);
   const comment = input.comment === undefined ? "" : str(input.comment, "comment", 5000).trim();
   const fmt = (picked: string[], note: string) => [...picked.map((o) => `- ${o}`), ...(picked.length && note ? [""] : []), ...(note ? [note] : [])].join("\n");
   let answer: string;
@@ -492,6 +508,7 @@ export function reopenCard(dir: string, id: number, ctx: Ctx): Card {
   const cards = loadCards(dir);
   const old = cards.find((c) => c.id === id);
   if (!old) throw new Error(`no card ${id}`);
+  assertUnarchived(old);
   if (!old.answer) throw new Error("invalid: card has no answer to reopen");
   const changed = placeCard(cards, id, "inbox", null);
   const next = { ...(changed.find((c) => c.id === id) ?? old), answer: "", needsYou: true };
@@ -529,11 +546,13 @@ const pick = (cards: Card[], id: number) => cards.find((c) => c.id === id) ?? ((
 export function mergeCheck(cards: Card[], into: number, ids: number[]) {
   const get = (id: number) => pick(cards, id);
   const target = get(into);
+  assertUnarchived(target);
   if (target.column === "done") throw new Error(`card ${into} is done; nothing can be merged into it`);
   if (target.coveredBy) throw new Error(`card ${into} is itself covered by #${target.coveredBy}; merge into #${target.coveredBy}`);
   if (!ids.length) throw new Error("no cards to merge");
   const sources = [...new Set(ids)].map((id) => {
     const s = get(id);
+    assertUnarchived(s);
     if (id === into) throw new Error("a card cannot be merged into itself");
     if (s.column === "done") throw new Error(`card ${id} is done`);
     if (s.coveredBy) throw new Error(`card ${id} is already covered by #${s.coveredBy}`);
@@ -602,9 +621,14 @@ export function linkCards(dir: string, id: number, ids: number[], ctx: Ctx, unli
   const cards = loadCards(dir);
   const get = (n: number) => pick(cards, n);
   let a = get(id);
-  for (const n of [...new Set(ids)]) {
+  assertUnarchived(a);
+  const peers = [...new Set(ids)].map((n) => {
     if (n === id) throw new Error("a card cannot be linked to itself");
     const b = get(n);
+    assertUnarchived(b);
+    return { id: n, card: b };
+  });
+  for (const { id: n, card: b } of peers) {
     if (a.related.includes(n) !== unlink) continue;
     const set = (x: number[], v: number) => (unlink ? x.filter((y) => y !== v) : [...x, v].sort((p, q) => p - q));
     a = event({ ...a, related: set(a.related, n) }, `${unlink ? "unlinked" : "linked"} #${n}`, ctx);
@@ -627,7 +651,7 @@ export function relationText(cards: Card[], c: Card): string {
 
 // Covered cards follow their target into done.
 function doneCovered(dir: string, id: number, ctx: Ctx) {
-  for (const c of coveredCards(loadCards(dir), id)) if (c.column !== "done") moveCard(dir, c.id, "done", null, undefined, ctx);
+  for (const c of coveredCards(loadCards(dir), id)) if (!c.archived && c.column !== "done") moveCard(dir, c.id, "done", null, undefined, ctx);
 }
 
 const stop = new Set("the and for with from into that this when not are was but its has have all any one two can does".split(" "));
@@ -636,15 +660,34 @@ const words = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter(
 export function similarCards(cards: Card[], title: string, self = 0, limit = 3): Card[] {
   const a = words(title);
   if (a.size < 2) return [];
-  return cards.filter((c) => c.id !== self && c.column !== "done" && !c.coveredBy)
+  return cards.filter((c) => c.id !== self && c.column !== "done" && !c.coveredBy && !c.archived)
     .map((c) => { const b = words(c.title); const n = [...a].filter((w) => b.has(w)).length; return { c, s: n / Math.min(a.size, b.size || 1), n }; })
     .filter((x) => x.n >= 2 && x.s >= 0.6).sort((x, y) => y.s - x.s || y.c.id - x.c.id).slice(0, limit).map((x) => x.c);
 }
 
-export function deleteCard(dir: string, id: number) {
-  const c = loadCards(dir).find((x) => x.id === id);
-  if (!c) throw new Error(`no card ${id}`);
-  unlinkSync(join(dir, "cards", c.file));
+const assertUnarchived = (c: Card) => {
+  if (c.archived) throw new Error(`card ${c.id} is archived; unarchive it first`);
+};
+
+export function nextCard(cards: Card[], eligible: (card: Card) => boolean = () => true): Card | undefined {
+  return cards.filter((c) => c.column === "todo" && !c.coveredBy && !c.archived && eligible(c))
+    .sort((a, b) => priorities.indexOf(b.priority) - priorities.indexOf(a.priority) || a.order - b.order || a.id - b.id)[0];
+}
+
+export function archiveCard(dir: string, id: number, ctx: Ctx): Card {
+  const old = findCard(dir, id);
+  if (old.archived) return old;
+  const out = stamp(old, { ...old, archived: true, agent: "", agentAt: "" }, ctx);
+  writeCard(dir, out);
+  return out;
+}
+
+export function unarchiveCard(dir: string, id: number, ctx: Ctx): Card {
+  const old = findCard(dir, id);
+  if (!old.archived) return old;
+  const out = stamp(old, { ...old, archived: false }, ctx);
+  writeCard(dir, out);
+  return out;
 }
 
 export const AGENT_LIVE_MS = 5 * 60 * 1000;
@@ -666,6 +709,7 @@ const findCard = (dir: string, id: number) => {
 // raw keeps the full label (MCP servers); hook sessions are matched by their first 8 characters.
 export function startAgent(dir: string, id: number, session: string, ctx: Ctx, raw = false): Card {
   const old = findCard(dir, id);
+  assertUnarchived(old);
   if (old.column === "done") throw new Error(`card ${id} is done; move it back before starting an agent on it`);
   const agent = (raw ? oneLine(session).slice(0, 40) : agentLabel(session)) || "claude";
   const at = iso(ctx.now ?? new Date());
@@ -680,6 +724,7 @@ export function startAgent(dir: string, id: number, session: string, ctx: Ctx, r
 // Shared by `board start` and the MCP claim_card: todo/verify move to in-progress, in-progress is refreshed, the rest is refused.
 export function claimCard(dir: string, id: number, session: string, ctx: Ctx, raw = false): Card {
   const c = findCard(dir, id);
+  assertUnarchived(c);
   if (c.column === "inbox" || c.column === "planned") throw new Error(`card ${id} is not approved: it is in ${c.column}; the user moves it to todo`);
   if (c.column === "done") throw new Error(`card ${id} is done; the user moves it back before work can start`);
   if (c.column !== "in-progress") moveCard(dir, id, "in-progress", null, undefined, ctx);
@@ -725,9 +770,9 @@ Work is tracked on a local kanban board (\`board\` command). Data lives in \`${r
 - If the \`board\` MCP server is configured, use its tools instead (\`next_card\`, \`claim_card\`, \`add_note\`, \`move_to_verify\` with \`howToVerify\`, \`set_how_to_verify\`, \`tick_how_to_verify\`, \`add_card\`, \`merge_cards\`, \`link_cards\`, \`release_card\`); agents cannot move cards to todo, planned or done.
 - Add new items you find with \`board add "title"\` (or \`add_card\`); they land in inbox. Use \`--needs-you\` for unsure items. Both report similar open cards: check them before adding a near-duplicate.
 - One piece of work, several cards: when two cards are the same change, or the fix for your card also completes another, fold them with \`merge_cards\` (\`into\`, \`ids\`, \`reason\`; CLI \`board merge <into> <id>... --notes "reason"\`). Merged cards leave the board, their How to verify steps move to the target tagged \`(#id)\`, and they go to done with it, so verify every tagged step too. A card in a different approval state (Plan vs Todo/In progress/Verify) is not merged but proposed, and the user accepts or rejects it. Cards that only touch the same area get \`link_cards\` (\`board link\`). Never claim a merged card: work on the card that covers it.
-- Always set \`type\`, \`topic\`, \`lane\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included. The topic is the feature or area the card belongs to (\`J1979\`, \`OTA\`, \`Recorder\`); it groups cards on the board and has no order. Reuse a topic already on the board (\`board list\`) when the work belongs to it; new feature work gets a new topic named after the feature, and the task id starts with it (\`J1979.5\`). A topic is never a status (\`Backlog\`, \`Todo\`, \`Later\`): unscheduled work is simply a card in Plan. Leave the topic empty only for one-off items that fit no topic. The lane is the code area (firmware, frontend).
-- Plan to cards: when a plan is written or changed, every step that has no card gets one in Plan right away (\`board add "title" --task <plan id> --topic <topic> --type task\`, with the plan step in the description and a testable How to verify). Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting planned work, check \`board list\` for steps that are missing.
-- Questions go on the board, not in chat. When you need a choice from the user (design option, library, scope, an open \`D#\` decision), do not ask in prose and do not guess. Create a question card with the MCP \`add_card\`: \`type\` decision, \`options\` (2 to 12 short labels, each \`"Label :: one-line reason"\`), \`recommended\` (your pick), \`multi: true\` when several can apply, and enough context in \`description\`. Never leave the choices only in the title or description: they must be \`options\`, so the user gets radio buttons or checkboxes. One card per topic, not per question: when a task or plan raises several decisions at once (for one feature: a protocol detail, a UI label, a timeout, a limit), create ONE decision card with \`questions\` (a list of \`{tab, text, options, multi, recommended}\`, one entry per decision) instead of \`options\`. The board shows each as a tab named by \`tab\` (1 to 3 words) and the user answers them together. Separate decision cards are only for decisions about unrelated work. Collect the questions first, then create the card once. Then continue with unblocked work. The user answers in the board and the card moves to done; read the answer with \`board_show\` (CLI: \`board show <id>\`, Answer section) before building on it, and record it in the project's decision log. Without MCP: \`board add "question" --type decision --option "A :: why" --option "B :: why" --recommended A\` (add \`--multi\` for pick-several). A decision without options or questions is refused.
+- Always set \`type\`, \`label\` and task id (\`--task\`, \`taskId\`) on every card you create, decisions and questions included; \`--priority\` is optional. The label is the feature or area the card belongs to (\`J1979\`, \`OTA\`, \`Recorder\`); it groups cards on the board and has no order. Reuse a label already on the board when the work belongs to it; new feature work gets a new label named after the feature, and the task id starts with it (\`J1979.5\`). A label is never a status (\`Backlog\`, \`Todo\`, \`Later\`): unscheduled work is simply a card in Plan. Leave the label empty only for one-off items that fit no label.
+- Plan to cards: when a plan is written or changed, every step that has no card gets one in Plan right away, with its label, the plan step in the description and a testable How to verify. Do not leave work only in plan files; the user explicitly approves work by moving cards from Plan to Todo. Before starting planned work, check \`board list\` for steps that are missing.
+- Questions go on the board, not in chat. When you need a choice from the user (design option, library, scope, an open \`D#\` decision), do not ask in prose and do not guess. Create a question card with the MCP \`add_card\`: \`type\` decision, \`options\` (2 to 12 short labels, each \`"Label :: one-line reason"\`), \`recommended\` (your pick), \`multi: true\` when several can apply, and enough context in \`description\`. Never leave the choices only in the title or description: they must be \`options\`, so the user gets radio buttons or checkboxes. One card per label, not per question: when a task or plan raises several decisions at once (for one feature: a protocol detail, a UI label, a timeout, a limit), create ONE decision card with \`questions\` (a list of \`{tab, text, options, multi, recommended}\`, one entry per decision) instead of \`options\`. The board shows each as a tab named by \`tab\` (1 to 3 words) and the user answers them together. Separate decision cards are only for decisions about unrelated work. Collect the questions first, then create the card once. Then continue with unblocked work. The user answers in the board and the card moves to done; read the answer with \`board_show\` (CLI: \`board show <id>\`, Answer section) before building on it, and record it in the project's decision log. Without MCP: \`board add "question" --type decision --option "A :: why" --option "B :: why" --recommended A\` (add \`--multi\` for pick-several). A decision without options or questions is refused.
 ${end}
 `;
 

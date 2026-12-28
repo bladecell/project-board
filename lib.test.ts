@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, utimesSync, readFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  refreshWorkflow, answerCard, reopenCard, optLabel, optReason, cleanOptions, agentLabel, appendNotes, convertSubtasks, isAgentLive, AGENT_LIVE_MS, claimCard, startAgent, stopAgent, touchAgents, workflowBlock, parseHistoryLine, taskCounts, boardDir, createCard, initBoard, isIgnored, loadCards, moveCard, nextId, parseCard,
-  placeCard, serializeCard, slugify, updateCard, type Card,
+  refreshWorkflow, answerCard, reopenCard, optLabel, optReason, cleanOptions, agentLabel, appendNotes, convertSubtasks, isAgentLive, AGENT_LIVE_MS, claimCard, startAgent, stopAgent, touchAgents, workflowBlock, parseHistoryLine, taskCounts, boardDir, createCard, initBoard, isIgnored, loadCards, moveCard, nextId, parseCard, archiveCard, unarchiveCard, priorities, nextCard, mergeCards, similarCards,
+  placeCard, serializeCard, slugify, updateCard, linkCards, type Card,
 } from "./lib";
 
 const cli = { by: "cli" as const };
@@ -14,7 +14,7 @@ beforeEach(() => { root = mkdtempSync(join(scratch, "board-test-")); });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const card = (o: Partial<Card>): Card => ({
-  id: 1, file: "0001-a.md", column: "inbox", order: 1, type: "task", taskId: "", phase: "", lane: "",
+  id: 1, file: "0001-a.md", column: "inbox", order: 1, type: "task", taskId: "", label: "", priority: "none", archived: false,
   needsYou: false, blocked: false, title: "a", description: "", verifyNotes: "", howToVerify: "",
   options: [], recommended: "", multi: false, questions: [], answer: "", created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [], ...o,
 });
@@ -45,7 +45,7 @@ Some body
 `;
     expect(parseCard("0012-fix.md", text)).toEqual({
       options: [], recommended: "", multi: false, questions: [], answer: "",
-      id: 12, file: "0012-fix.md", column: "verify", order: 3, type: "bug", taskId: "P2.3", phase: "P2", lane: "fw",
+      id: 12, file: "0012-fix.md", column: "verify", order: 3, type: "bug", taskId: "P2.3", label: "P2", priority: "none", archived: false,
       needsYou: true, blocked: false, title: "Fix: the thing",
       description: "Some body\n![](images/a.png)", verifyNotes: "- ran it", howToVerify: "- [ ] one\n- [x] two",
       created: "", updated: "", history: [], agent: "", agentAt: "", related: [], coveredBy: 0, proposals: [],
@@ -61,7 +61,7 @@ Some body
 
   test("defaults for missing or bad fields and CRLF", () => {
     const c = parseCard("0002-x.md", "---\r\ncolumn: nope\r\norder: abc\r\ntype: ??\r\n---\r\nbody\r\n")!;
-    expect(c).toMatchObject({ column: "inbox", order: 0, type: "task", title: "x", description: "body" });
+    expect(c).toMatchObject({ column: "inbox", order: 0, type: "task", priority: "none", archived: false, title: "x", description: "body" });
   });
 
   test("file without frontmatter keeps whole text as description", () => {
@@ -214,7 +214,7 @@ describe("board files", () => {
     const dir = boardDir(root);
     createCard(dir, { title: "a", phase: "P1" }, cli);
     updateCard(dir, 1, { blocked: true }, cli);
-    expect(loadCards(dir)[0]).toMatchObject({ blocked: true, phase: "P1" });
+    expect(loadCards(dir)[0]).toMatchObject({ blocked: true, label: "P1" });
   });
 
   test("no tmp files left behind", () => {
@@ -305,7 +305,7 @@ describe("timestamps and history", () => {
     const t = texts(get(dir));
     expect(t).toEqual([
       "created", "needs you set", "blocked set", "needs you cleared", "blocked cleared", "type task → bug", "title a → b",
-      "topic P1 → P2", "taskId (none) → T1", "lane (none) → fw", "verify notes updated", "moved inbox → todo",
+      "label P1 → P2", "taskId (none) → T1", "verify notes updated", "moved inbox → todo",
     ]);
     expect(t.join("\n")).not.toContain("secret");
   });
@@ -343,10 +343,10 @@ describe("timestamps and history", () => {
   test("history is capped at 200, oldest dropped", () => {
     const dir = setup();
     createCard(dir, { title: "a" }, { by: "ui", now: t0 });
-    for (let i = 0; i < 210; i++) updateCard(dir, 1, { lane: `l${i}` }, cli);
+    for (let i = 0; i < 210; i++) updateCard(dir, 1, { label: `l${i}` }, cli);
     const c = get(dir);
     expect(c.history).toHaveLength(200);
-    expect(c.history.at(-1)!.text).toBe("lane l208 → l209");
+    expect(c.history.at(-1)!.text).toBe("label l208 → l209");
     expect(c.history[0].text).not.toBe("created");
   });
 
@@ -376,7 +376,7 @@ describe("timestamps and history", () => {
     expect(c.created).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     expect(c.history).toEqual([]);
     expect(readFileSync(file, "utf8")).toBe(before);
-    const saved = updateCard(dir, 1, { lane: "x" }, { by: "ui", now: t1 });
+    const saved = updateCard(dir, 1, { title: "edited" }, { by: "ui", now: t1 });
     expect(saved.created).toBe(c.created);
     expect(readFileSync(file, "utf8")).toContain(`created: ${c.created}`);
   });
@@ -385,7 +385,7 @@ describe("timestamps and history", () => {
     const dir = setup();
     const c = createCard(dir, { title: "a", created: "2000-01-01T00:00:00Z", history: [{ at: "x", text: "y", by: "ui" }] }, { by: "ui", now: t0 });
     expect(c.created).toBe("2026-11-09T21:40:12Z");
-    const u = updateCard(dir, 1, { lane: "z", updated: "1999-01-01T00:00:00Z", history: [] }, { by: "ui", now: t1 });
+    const u = updateCard(dir, 1, { label: "z", updated: "1999-01-01T00:00:00Z", history: [] }, { by: "ui", now: t1 });
     expect(u.updated).toBe("2026-11-10T08:00:00Z");
     expect(u.history).toHaveLength(2);
   });
@@ -601,6 +601,9 @@ describe("init refreshes the workflow block", () => {
     expect(workflowBlock("board")).toContain("board start <id>");
     expect(workflowBlock("board")).toContain("moves a todo card to in-progress");
     expect(workflowBlock("board")).toContain("board stop <id>");
+    expect(workflowBlock("board")).toContain("Always set `type`, `label` and task id");
+    expect(workflowBlock("board")).not.toContain("topic");
+    expect(workflowBlock("board")).not.toContain("lane");
   });
   test("a start marker without an end marker is left alone", () => {
     writeFileSync(join(root, "CLAUDE.md"), "x\n<!-- project-board:start -->\nhand edited\n");
@@ -680,6 +683,112 @@ describe("question cards", () => {
     expect(out).toMatchObject({ column: "inbox", needsYou: true, answer: "" });
     expect(out.history.some((h) => h.text.includes("previous answer: - EMQX"))).toBe(true);
     expect(() => reopenCard(d, c.id, cli)).toThrow("no answer");
+  });
+});
+
+describe("phase 1 card fields", () => {
+  test("label, priority and archived round trip; legacy phase and lane normalize on rewrite", () => {
+    const old = parseCard("0001-a.md", "---\nphase: J1979\nlane: fw\ntitle: a\n---\n")!;
+    expect(old).toMatchObject({ label: "J1979", priority: "none", archived: false });
+    const rewritten = serializeCard({ ...old, priority: "high", archived: true });
+    expect(rewritten).toContain("label: J1979");
+    expect(rewritten).toContain("priority: high");
+    expect(rewritten).toContain("archived: true");
+    expect(rewritten).not.toContain("phase:");
+    expect(rewritten).not.toContain("lane:");
+    expect(parseCard(old.file, rewritten)).toMatchObject({ label: "J1979", priority: "high", archived: true });
+  });
+  test("priority is validated and next card ranks priority before manual order", () => {
+    expect(priorities).toEqual(["none", "low", "medium", "high", "urgent"]);
+    initBoard(root);
+    createCard(boardDir(root), { title: "bad" }, cli);
+    expect(() => updateCard(boardDir(root), 1, { priority: "invalid" }, cli)).toThrow("invalid priority");
+    const cards = [
+      card({ id: 1, column: "todo", order: 1, priority: "high" }),
+      card({ id: 2, column: "todo", order: 9, priority: "urgent" }),
+      card({ id: 3, column: "todo", order: 2, priority: "high" }),
+      card({ id: 4, column: "todo", order: 0, priority: "urgent" }),
+    ];
+    expect(nextCard(cards)?.id).toBe(4);
+    expect(nextCard(cards, (c) => c.id !== 4)?.id).toBe(2);
+  });
+  test("archive/unarchive history and archived operation refusals", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "a", column: "todo", label: "J1" }, cli);
+    archiveCard(dir, 1, cli);
+    expect(loadCards(dir)[0]).toMatchObject({ archived: true, agent: "" });
+    expect(() => moveCard(dir, 1, "verify", null, undefined, cli)).toThrow("card 1 is archived; unarchive it first");
+    expect(() => claimCard(dir, 1, "agent", cli)).toThrow("card 1 is archived; unarchive it first");
+    unarchiveCard(dir, 1, cli);
+    expect(loadCards(dir)[0].history.map((h) => h.text).slice(-2)).toEqual(["archived", "unarchived"]);
+  });
+  test("label and priority changes are material history events", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "a" }, cli);
+    updateCard(dir, 1, { topic: "J1979", priority: "medium" }, cli);
+    updateCard(dir, 1, { label: "OTA", priority: "urgent" }, cli);
+    expect(loadCards(dir)[0].history.map((h) => h.text).slice(-4)).toEqual([
+      "label (none) → J1979", "priority none → medium", "label J1979 → OTA", "priority medium → urgent",
+    ]);
+  });
+  test("merge refuses archived source or target and archived labels are not similar candidates", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "Fix unique network timeout", column: "todo" }, cli);
+    createCard(dir, { title: "Fix unique network timeout retry", column: "todo" }, cli);
+    archiveCard(dir, 2, cli);
+    expect(() => mergeCards(dir, 1, [2], "", cli)).toThrow("card 2 is archived; unarchive it first");
+    archiveCard(dir, 1, cli);
+    expect(() => mergeCards(dir, 1, [2], "", cli)).toThrow("card 1 is archived; unarchive it first");
+    expect(() => linkCards(dir, 1, [2], cli)).toThrow("card 1 is archived; unarchive it first");
+    expect(similarCards(loadCards(dir), "Fix unique network timeout")).not.toContainEqual(expect.objectContaining({ id: 2 }));
+  });
+  test("generic updates cannot archive or move archived cards", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "a", column: "todo" }, cli);
+    updateCard(dir, 1, { archived: true }, cli);
+    expect(loadCards(dir)[0].archived).toBe(false);
+    archiveCard(dir, 1, cli);
+    expect(() => updateCard(dir, 1, { column: "verify" }, cli)).toThrow("card 1 is archived; unarchive it first");
+    expect(loadCards(dir)[0].column).toBe("todo");
+  });
+  test("answer and reopen cannot move archived cards", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "question", type: "decision", options: ["yes", "no"], needsYou: true }, cli);
+    archiveCard(dir, 1, cli);
+    expect(() => answerCard(dir, 1, { choices: ["yes"] }, cli)).toThrow("card 1 is archived; unarchive it first");
+    updateCard(dir, 1, { archived: false }, cli); // generic patches ignore archive state
+    unarchiveCard(dir, 1, cli);
+    answerCard(dir, 1, { choices: ["yes"] }, cli);
+    archiveCard(dir, 1, cli);
+    expect(() => reopenCard(dir, 1, cli)).toThrow("card 1 is archived; unarchive it first");
+  });
+  test("link batch preflights archived peers before writing any relationship", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    for (const title of ["a", "b", "c"]) createCard(dir, { title }, cli);
+    archiveCard(dir, 3, cli);
+    expect(() => linkCards(dir, 1, [2, 3], cli)).toThrow("card 3 is archived; unarchive it first");
+    expect(loadCards(dir).map((c) => c.related)).toEqual([[], [], []]);
+  });
+  test("completing a parent finishes active covered cards but leaves archived cards in place", () => {
+    initBoard(root);
+    const dir = boardDir(root);
+    createCard(dir, { title: "parent", column: "todo" }, cli);
+    createCard(dir, { title: "active child", column: "todo" }, cli);
+    createCard(dir, { title: "archived child", column: "todo" }, cli);
+    mergeCards(dir, 1, [2, 3], "", cli);
+    archiveCard(dir, 3, cli);
+    expect(() => moveCard(dir, 1, "done", null, undefined, cli)).not.toThrow();
+    expect(loadCards(dir).sort((a, b) => a.id - b.id).map((c) => [c.id, c.column, c.archived])).toEqual([
+      [1, "done", false], [2, "done", false], [3, "todo", true],
+    ]);
+    unarchiveCard(dir, 3, cli);
+    expect(loadCards(dir).find((c) => c.id === 3)).toMatchObject({ column: "todo", archived: false });
   });
 });
 

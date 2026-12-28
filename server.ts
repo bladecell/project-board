@@ -1,7 +1,7 @@
 import { mkdirSync, watch } from "node:fs";
 import { join } from "node:path";
 import { getCommits, linkCommits } from "./commits";
-import { answerCard, reopenCard, mergeCards, unmergeCard, rejectProposal, linkCards, taskCounts, isAgentLive, AGENT_LIVE_MS, atomicWrite, createCard, deleteCard, loadCards, moveCard, sortCards, updateCard, columns, type Card } from "./lib";
+import { answerCard, reopenCard, archiveCard, unarchiveCard, mergeCards, unmergeCard, rejectProposal, linkCards, taskCounts, isAgentLive, AGENT_LIVE_MS, atomicWrite, createCard, loadCards, moveCard, sortCards, updateCard, columns, type Card } from "./lib";
 
 const ui = { by: "ui" } as const;
 const maxJson = 1_000_000;
@@ -70,8 +70,8 @@ export function startServer(dir: string, port: number, name: string) {
     if (m === "GET" && p === "/") return new Response(Bun.file(join(import.meta.dir, "public/index.html")), { headers: { ...security, "content-type": "text/html; charset=utf-8" } });
     if (m === "GET" && p === "/prompt.js") return new Response(Bun.file(join(import.meta.dir, "public/prompt.js")), { headers: { ...security, "content-type": "text/javascript; charset=utf-8" } });
     if (m === "GET" && p === "/markdown.js") return new Response(Bun.file(join(import.meta.dir, "public/markdown.js")), { headers: { ...security, "content-type": "text/javascript; charset=utf-8" } });
-    const bg = m === "GET" && p.match(/^\/contour-(light|dark)\.svg$/);
-    if (bg) return new Response(Bun.file(join(import.meta.dir, `public/contour-${bg[1]}.svg`)), { headers: { ...security, "content-type": "image/svg+xml", "cache-control": "max-age=86400" } });
+    const icon = m === "GET" && /^\/icons\/(magnifying-glass|plus|xmark|copy|arrow-right-to-bracket|moon|bell|box-archive|circle-check|shapes|signal-bars|tag|hashtag|chevron-down)\.svg$/.exec(p);
+    if (icon) return new Response(Bun.file(join(import.meta.dir, "public/icons", `${icon[1]}.svg`)), { headers: { ...security, "content-type": "image/svg+xml; charset=utf-8" } });
     if (m === "GET" && p === "/api/info") return json({ name, columns, agentLiveMs: AGENT_LIVE_MS });
     if (m === "GET" && p === "/api/cards") {
       const cards = sortCards(loadCards(dir));
@@ -114,6 +114,12 @@ export function startServer(dir: string, port: number, name: string) {
     const rm = m === "POST" && /^\/api\/cards\/(\d{1,9})\/reopen$/.exec(p);
     if (rm) return json(publicCard(reopenCard(dir, cardId(rm[1]), ui)));
 
+    const ar = m === "POST" && /^\/api\/cards\/(\d{1,9})\/(archive|unarchive)$/.exec(p);
+    if (ar) {
+      const id = cardId(ar[1]);
+      return json(publicCard(ar[2] === "archive" ? archiveCard(dir, id, ui) : unarchiveCard(dir, id, ui)));
+    }
+
     const cm = /^\/api\/cards\/(\d{1,9})(\/move)?$/.exec(p);
     if (cm) {
       const id = cardId(cm[1]);
@@ -124,8 +130,10 @@ export function startServer(dir: string, port: number, name: string) {
         const all = linkCommits(await getCommits(dir), [card]).get(id) ?? [];
         return json({ ...publicCard(card), commitCount: all.length, commits: all.slice(0, maxCardCommits) });
       }
-      if (m === "PUT" && !cm[2]) return json(publicCard(updateCard(dir, id, await readJson(req), ui)));
-      if (m === "DELETE" && !cm[2]) { deleteCard(dir, id); return json({ ok: true }); }
+      if (m === "PUT" && !cm[2]) {
+        const patch = await readJson(req);
+        return json(publicCard(updateCard(dir, id, patch, ui)));
+      }
       if (m === "POST" && cm[2]) {
         const b = await readJson(req);
         if (!columns.includes(b.column as never)) throw new HttpError(400, "invalid column");
@@ -170,7 +178,7 @@ export function startServer(dir: string, port: number, name: string) {
         return await route(req, url);
       } catch (e) {
         if (e instanceof HttpError) return json({ error: e.message }, e.status);
-        if (e instanceof Error && /^(no card|title required|invalid|choose|options must|an option is|at most|".*" is not one of|\w+ (must be|too long))/.test(e.message)) {
+        if (e instanceof Error && /^(no card|card \d+ is archived;|title required|invalid|choose|options must|an option is|at most|".*" is not one of|\w+ (must be|too long))/.test(e.message)) {
           return json({ error: e.message }, /^no card/.test(e.message) ? 404 : 400);
         }
         console.error(e);

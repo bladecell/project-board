@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project board: board with card panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.root{--bg:#dbe2ec;--sheet:#f8fafc;--sheet-line:#cdd5e1;--lane:#eef2f6;--card:#fff;--line:#e2e8f0;--line-strong:#94a3b8;--text:#0f172a;--text-2:#1e293b;--muted:#475569;--soft:#f1f5f9;--nav-on:#fff;--nav-hover:rgba(255,255,255,.55);--field:rgba(255,255,255,.7);--panel:#f3f4fa;--pill:#fff;--pop:#fff;--need-bg:#fbe3a8;--need:#4d3000;--block-bg:#f8d3d3;--block:#7a1010;--agent-bg:#ede9fe;--agent:#4c1d95;--agent-dot:#7c3aed;--steps-bg:#fff7e6;--bar-on:#334155;--bar-off:#d5dbe3;--bar-done:#94a3b8;--link:#1d4ed8;--track:#c3ccd9;--done-bar:#15803d;--verify-bar:#b45309;--scrim:rgba(15,23,42,.35);--bug-bg:#f6dcd8;--bug:#7a2418;--feature-bg:#d6ebe6;--feature:#0b5148;--task-bg:#e3e6eb;--task:#36404e;--decision-bg:#e6def2;--decision:#46307a;color-scheme:light}
+.root.dark{--bg:#0b1220;--sheet:#111a2b;--sheet-line:#24324a;--lane:#172236;--card:#1e2a40;--line:#2b3a55;--line-strong:#53658a;--text:#e2e8f0;--text-2:#cbd5e1;--muted:#a8b3c4;--soft:#263450;--nav-on:#1e2a40;--nav-hover:rgba(255,255,255,.06);--field:rgba(255,255,255,.07);--panel:#151f33;--pill:#1e2a40;--pop:#1e2a40;--need-bg:#4d3c0e;--need:#ffdf9a;--block-bg:#5a2020;--block:#ffcdcd;--agent-bg:#2e2350;--agent:#ddd6fe;--agent-dot:#a78bfa;--steps-bg:#29230f;--bar-on:#cbd5e1;--bar-off:#3a4a66;--bar-done:#64748b;--link:#93c5fd;--track:#2b3a55;--done-bar:#4ade80;--verify-bar:#fbbf24;--scrim:rgba(0,0,0,.55);--bug-bg:#4a2723;--bug:#ffc9c0;--feature-bg:#1c4440;--feature:#a8eadf;--task-bg:#353c48;--task:#cfd6e0;--decision-bg:#3b2f55;--decision:#d9cbf5;color-scheme:dark}
+a{color:#1d4ed8}a:hover{color:#1e3a8a}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.nav:hover,.opt:hover{background:var(--nav-hover)!important}
+.card:hover{border-color:var(--line-strong)!important}
+.pill:hover{border-color:var(--line-strong)!important}
+@media (max-width:860px){.root{height:auto!important}.sheet{height:auto!important;flex-wrap:wrap}.panel{flex:1 1 100%!important;height:auto!important;margin:0 8px 8px!important}}
+</style>
+</helmet>
+<div class="root {{themeClass}}" style="position:relative;display:flex;flex-wrap:wrap;height:100vh;min-height:720px;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--text);box-sizing:border-box">
+
+<aside style="flex:0 0 248px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:20px;overflow-y:auto;max-height:100%">
+  <div style="display:flex;flex-direction:column;gap:2px;padding:0 8px">
+    <span style="font-size:16px;font-weight:700">project-board</span>
+    <span style="font-size:12px;color:var(--muted)">{{summary}}</span>
+  </div>
+  <button type="button" onClick="{{openPalette}}" aria-label="Search cards and commands, Ctrl F" style="display:flex;align-items:center;gap:8px;background:var(--field);border:0;border-radius:8px;padding:0 10px;height:40px;text-align:left;color:var(--muted)">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5l3 3"></path></svg>
+    <span style="flex:1">Search</span>
+    <kbd style="font:inherit;font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted)">Ctrl F</kbd>
+  </button>
+  <nav aria-label="Views" style="display:flex;flex-direction:column;gap:2px">
+    <sc-for list="{{views}}" as="v" hint-placeholder-count="4">
+      <button type="button" class="nav" onClick="{{v.pick}}" aria-pressed="{{v.pressed}}" style="display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border:0;border-radius:8px;text-align:left;{{v.style}}">
+        <span style="flex:1">{{v.name}}</span><span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">{{v.count}}</span>
+      </button>
+    </sc-for>
+  </nav>
+  <section aria-labelledby="typesHead" style="display:flex;flex-direction:column;gap:2px">
+    <h2 id="typesHead" style="margin:0 0 4px;padding:0 10px;font-size:12px;font-weight:600;color:var(--muted)">Type</h2>
+    <sc-for list="{{types}}" as="t" hint-placeholder-count="4">
+      <button type="button" class="nav" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border:0;border-radius:8px;text-align:left;{{t.style}}">
+        <span style="width:10px;height:10px;border-radius:3px;background:{{t.swatch}}"></span><span style="flex:1">{{t.name}}</span><span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">{{t.count}}</span>
+      </button>
+    </sc-for>
+  </section>
+  <section aria-labelledby="labelsHead" style="display:flex;flex-direction:column;gap:2px">
+    <h2 id="labelsHead" style="margin:0 0 4px;padding:0 10px;font-size:12px;font-weight:600;color:var(--muted)">Labels</h2>
+    <sc-for list="{{labels}}" as="l" hint-placeholder-count="4">
+      <button type="button" class="nav" onClick="{{l.pick}}" aria-pressed="{{l.pressed}}" style="display:flex;flex-direction:column;gap:6px;justify-content:center;min-height:48px;padding:6px 10px;border:0;border-radius:8px;text-align:left;{{l.style}}">
+        <span style="display:flex;align-items:center;gap:8px;width:100%">
+          <span style="width:8px;height:8px;border-radius:50%;background:{{l.dot}}"></span><span style="flex:1;font-weight:{{l.weight}}">{{l.name}}</span><span style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">{{l.progress}}</span>
+        </span>
+        <span style="display:flex;width:100%;height:3px;border-radius:2px;background:var(--track);overflow:hidden"><span style="width:{{l.donePct}}%;background:var(--done-bar)"></span><span style="width:{{l.verifyPct}}%;background:var(--verify-bar)"></span></span>
+      </button>
+    </sc-for>
+  </section>
+  <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 4px">
+    <button type="button" onClick="{{toggleDark}}" aria-pressed="{{darkPressed}}" style="display:flex;align-items:center;gap:8px;min-height:40px;border:0;border-radius:8px;background:var(--field);text-align:left;padding:0 12px">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"></path></svg>Dark mode
+    </button>
+    <button type="button" onClick="{{toggleNotify}}" aria-pressed="{{notifyPressed}}" style="min-height:40px;border:0;border-radius:8px;background:var(--field);text-align:left;padding:0 12px">{{notifyText}}</button>
+    <span style="font-size:12px;color:var(--muted);padding:2px 8px 0">v0.6.0 · 127.0.0.1:4747</span>
+  </div>
+</aside>
+
+<div class="sheet" style="flex:999 1 560px;min-width:0;margin:8px 8px 8px 0;height:calc(100% - 16px);display:flex;background:var(--sheet);border:1px solid var(--sheet-line);border-radius:12px;overflow:hidden">
+  <main aria-label="Board" style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column">
+    <header style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 20px;border-bottom:1px solid var(--line)">
+      <h1 style="margin:0;font-size:18px;font-weight:700">{{boardTitle}}</h1>
+      <sc-if value="{{hasFilter}}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{clearFilters}}" aria-label="Clear filter {{filterText}}" style="display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:6px;background:var(--soft);font-size:13px">{{filterText}}<svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"></path></svg></button>
+      </sc-if>
+      <span style="flex:1"></span>
+      <button type="button" onClick="{{addCard}}" style="min-height:36px;padding:0 14px;border:0;border-radius:6px;background:{{accent}};color:#fff;font-weight:600">Add card</button>
+    </header>
+    <sc-if value="{{archivedView}}" hint-placeholder-val="{{ false }}">
+      <p style="margin:12px 20px 0;padding:8px 12px;border-radius:8px;background:var(--soft);font-size:13px;color:var(--text-2)">Archived cards are off the board and out of search. Their files and history stay; open one to put it back.</p>
+    </sc-if>
+    <div style="flex:1;min-height:0;display:flex;gap:12px;padding:16px 20px;overflow:auto">
+      <sc-for list="{{columns}}" as="col" hint-placeholder-count="5">
+        <section aria-label="{{col.name}}" style="flex:1 0 208px;max-width:320px;display:flex;flex-direction:column;gap:8px;background:var(--lane);border-radius:10px;padding:10px;min-height:0;overflow-y:auto">
+          <h2 style="margin:0;padding:2px 4px 4px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+            <span style="width:8px;height:8px;border-radius:50%;background:{{col.dot}}"></span>{{col.name}}<span style="color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums">{{col.count}}</span>
+          </h2>
+          <sc-for list="{{col.cards}}" as="c" hint-placeholder-count="2">
+            <article class="card" style="position:relative;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px 10px;{{c.ring}}">
+              <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+                <button type="button" onClick="{{c.togglePri}}" aria-label="{{c.priAria}}" aria-expanded="{{c.menuOpen}}" title="Priority: {{c.priName}}" style="width:28px;height:28px;margin-left:-6px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center">
+                  <sc-if value="{{c.urgent}}" hint-placeholder-val="{{ false }}"><span style="width:16px;height:16px;border-radius:4px;background:{{c.urgentBg}};color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center">!</span></sc-if>
+                  <sc-if value="{{c.bars}}" hint-placeholder-val="{{ true }}"><svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><rect x="0" y="7" width="3.2" height="5" rx="1" fill="{{c.b1}}"></rect><rect x="5.4" y="4" width="3.2" height="8" rx="1" fill="{{c.b2}}"></rect><rect x="10.8" y="0" width="3.2" height="12" rx="1" fill="{{c.b3}}"></rect></svg></sc-if>
+                </button>
+                <span style="font-variant-numeric:tabular-nums">{{c.ref}}</span>
+                <span style="flex:1"></span>
+                <sc-if value="{{c.working}}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;color:var(--agent);font-weight:500"><span style="width:6px;height:6px;border-radius:50%;background:var(--agent-dot)"></span>{{c.agent}}</span></sc-if>
+                <span>{{c.age}}</span>
+              </div>
+              <sc-if value="{{c.menuOpen}}" hint-placeholder-val="{{ false }}">
+                <div role="group" aria-label="Priority for card {{c.id}}" style="position:absolute;top:36px;left:4px;z-index:5;width:176px;display:flex;flex-direction:column;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:4px">
+                  <sc-for list="{{c.priOpts}}" as="p" hint-placeholder-count="5">
+                    <button type="button" class="opt" onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="display:flex;align-items:center;gap:8px;min-height:36px;padding:0 8px;border:0;border-radius:6px;background:transparent;text-align:left;font-weight:{{p.weight}}"><span style="flex:1">{{p.name}}</span><span style="font-size:12px;color:var(--muted)">{{p.mark}}</span></button>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <button type="button" onClick="{{c.open}}" aria-label="Open card {{c.id}}: {{c.title}}" style="border:0;background:transparent;padding:0;text-align:left;font-size:14px;font-weight:500;line-height:1.35;color:{{c.titleColor}}">{{c.title}}</button>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:12px">
+                <span style="padding:1px 6px;border-radius:4px;background:{{c.typeBg}};color:{{c.typeFg}};font-weight:500">{{c.type}}</span>
+                <sc-if value="{{c.showLabel}}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:5px;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{c.dot}}"></span>{{c.label}}</span></sc-if>
+                <sc-if value="{{c.needs}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 6px;border-radius:4px;background:var(--need-bg);color:var(--need);font-weight:600">Needs you</span></sc-if>
+                <sc-if value="{{c.blocked}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 6px;border-radius:4px;background:var(--block-bg);color:var(--block);font-weight:600">Blocked</span></sc-if>
+                <sc-if value="{{c.hasTasks}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--text-2);font-variant-numeric:tabular-nums">{{c.tasksText}}</span></sc-if>
+                <sc-if value="{{c.hasCommits}}" hint-placeholder-val="{{ false }}"><span style="padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--text-2)">{{c.commitsText}}</span></sc-if>
+              </div>
+            </article>
+          </sc-for>
+          <sc-if value="{{col.empty}}" hint-placeholder-val="{{ false }}"><p style="margin:4px;font-size:13px;color:var(--muted)">{{col.emptyText}}</p></sc-if>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+  <aside class="panel" aria-labelledby="panelTitle" style="flex:0 0 384px;min-width:0;margin:8px 8px 8px 0;height:calc(100% - 16px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--sheet-line);border-radius:12px;overflow:hidden">
+    <div style="padding:14px 12px 0 20px;display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="flex:1;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">project-board › {{sel.ref}}</span>
+        <button type="button" onClick="{{closePanel}}" aria-label="Close card panel" style="width:32px;height:32px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11"></path></svg></button>
+      </div>
+      <label style="display:block;padding-right:8px">
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Title</span>
+        <textarea id="panelTitle" rows="2" value="{{sel.title}}" onChange="{{setTitle}}" style="display:block;width:100%;box-sizing:border-box;font:inherit;font-size:19px;font-weight:700;line-height:1.3;color:var(--text);border:0;border-radius:6px;padding:2px 4px;margin:0 -4px;resize:none;background:transparent"></textarea>
+      </label>
+      <div style="display:flex;gap:2px;margin-top:2px">
+        <button type="button" onClick="{{tabDetails}}" aria-pressed="{{detailsPressed}}" style="min-height:32px;padding:0 10px;border:0;border-radius:6px;font-size:13px;{{detailsStyle}}">Details</button>
+        <button type="button" onClick="{{tabHistory}}" aria-pressed="{{historyPressed}}" style="min-height:32px;padding:0 10px;border:0;border-radius:6px;font-size:13px;{{historyStyle}}">History</button>
+      </div>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:12px 20px 20px;display:flex;flex-direction:column;gap:18px">
+      <sc-if value="{{sel.archived}}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:13px">Archived. Off the board and out of search; history kept.</p>
+      </sc-if>
+      <sc-if value="{{sel.working}}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--agent-bg);color:var(--agent);font-size:13px"><span style="width:7px;height:7px;border-radius:50%;background:var(--agent-dot)"></span>{{sel.agent}} is working on this. Last seen 40 s ago.</p>
+      </sc-if>
+
+      <sc-if value="{{showDetails}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-direction:column">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <div style="position:relative;display:flex;align-items:center;gap:10px;min-height:40px">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted);flex:none"><path d="{{r.icon}}"></path></svg>
+            <span style="flex:1;color:var(--text-2)">{{r.name}}</span>
+            <button type="button" class="pill" onClick="{{r.toggle}}" aria-label="{{r.name}}: {{r.value}}" aria-expanded="{{r.open}}" style="display:flex;align-items:center;gap:6px;height:30px;padding:0 8px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--pill);font-size:13px;font-weight:500">
+              <sc-if value="{{r.isDot}}" hint-placeholder-val="{{ true }}"><span style="width:8px;height:8px;border-radius:50%;background:{{r.dot}}"></span></sc-if>
+              <sc-if value="{{r.urgent}}" hint-placeholder-val="{{ false }}"><span style="width:14px;height:14px;border-radius:4px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center">!</span></sc-if>
+              <sc-if value="{{r.isBars}}" hint-placeholder-val="{{ false }}"><svg width="12" height="10" viewBox="0 0 14 12" aria-hidden="true"><rect x="0" y="7" width="3.2" height="5" rx="1" fill="{{r.b1}}"></rect><rect x="5.4" y="4" width="3.2" height="8" rx="1" fill="{{r.b2}}"></rect><rect x="10.8" y="0" width="3.2" height="12" rx="1" fill="{{r.b3}}"></rect></svg></sc-if>
+              {{r.value}}
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="color:var(--muted)"><path d="M2 3.5l3 3 3-3"></path></svg>
+            </button>
+            <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+              <div role="group" aria-label="{{r.name}}" style="position:absolute;top:38px;right:0;z-index:6;width:184px;display:flex;flex-direction:column;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:4px">
+                <sc-for list="{{r.opts}}" as="o" hint-placeholder-count="5">
+                  <button type="button" class="opt" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="display:flex;align-items:center;gap:8px;min-height:36px;padding:0 8px;border:0;border-radius:6px;background:transparent;text-align:left;font-weight:{{o.weight}}"><span style="width:8px;height:8px;border-radius:50%;background:{{o.dot}}"></span><span style="flex:1">{{o.name}}</span><span style="font-size:12px;color:var(--muted)">{{o.mark}}</span></button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+        <div style="display:flex;align-items:center;gap:10px;min-height:40px">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" style="color:var(--muted);flex:none"><path d="M6 2.5L4.5 13.5M11.5 2.5L10 13.5M2.5 6h11M2 10.5h11"></path></svg>
+          <label for="taskIdIn" style="flex:1;color:var(--text-2)">Task id</label>
+          <input id="taskIdIn" value="{{sel.taskId}}" onChange="{{setTaskId}}" placeholder="None" style="width:110px;height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;background:var(--pill);padding:0 12px;font:inherit;font-size:13px;font-weight:500;color:var(--text);text-align:right">
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;min-height:40px">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted);flex:none"><path d="M3.5 14V2.5h8l-1.5 3 1.5 3h-8"></path></svg>
+          <span style="flex:1;color:var(--text-2)" id="flagsHead">Flags</span>
+          <div role="group" aria-labelledby="flagsHead" style="display:flex;gap:6px">
+            <button type="button" class="pill" onClick="{{toggleNeeds}}" aria-pressed="{{needsPressed}}" style="height:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;{{needsStyle}}">Needs you</button>
+            <button type="button" class="pill" onClick="{{toggleBlocked}}" aria-pressed="{{blockedPressed}}" style="height:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;{{blockedStyle}}">Blocked</button>
+          </div>
+        </div>
+      </div>
+
+      <sc-if value="{{sel.hasLinks}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="linksHead" style="display:flex;flex-direction:column;gap:6px">
+        <h3 id="linksHead" style="margin:0;font-size:13px;font-weight:600">Linked cards</h3>
+        <sc-for list="{{sel.links}}" as="k" hint-placeholder-count="2">
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:var(--soft);font-size:13px">
+            <span style="color:var(--muted);flex:0 0 64px;font-size:12px">{{k.kind}}</span>
+            <button type="button" onClick="{{k.open}}" style="flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;color:var(--link);text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{k.text}}</button>
+            <span style="color:var(--muted);font-size:12px">{{k.col}}</span>
+          </div>
+        </sc-for>
+      </section>
+      </sc-if>
+
+      <section aria-labelledby="descHead" style="display:flex;flex-direction:column;gap:8px">
+        <h3 id="descHead" style="margin:0;font-size:13px;font-weight:600">Description</h3>
+        <p style="margin:0;font-size:14px;color:var(--text-2);white-space:pre-line">{{sel.desc}}</p>
+        <sc-if value="{{sel.hasTasks}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)"><span style="flex:1;height:4px;border-radius:2px;background:var(--track);overflow:hidden;display:flex"><span style="width:{{sel.taskPct}}%;background:var(--done-bar)"></span></span>{{sel.tasksText}}</div>
+          <sc-for list="{{sel.subtasks}}" as="t" hint-placeholder-count="3">
+            <label style="display:flex;align-items:flex-start;gap:10px;min-height:28px;font-size:14px"><input type="checkbox" checked="{{t.d}}" onChange="{{t.toggle}}" style="width:18px;height:18px;margin:1px 0 0;accent-color:{{accent}}"><span style="color:{{t.color}}">{{t.t}}</span></label>
+          </sc-for>
+        </sc-if>
+      </section>
+
+      <sc-if value="{{sel.hasSteps}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="stepsHead" style="display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:8px;background:var(--steps-bg)">
+        <h3 id="stepsHead" style="margin:0;font-size:13px;font-weight:600;color:var(--need)">How to verify · {{sel.stepsText}}</h3>
+        <sc-for list="{{sel.steps}}" as="t" hint-placeholder-count="3">
+          <label style="display:flex;align-items:flex-start;gap:10px;min-height:28px;font-size:14px"><input type="checkbox" checked="{{t.d}}" onChange="{{t.toggle}}" style="width:18px;height:18px;margin:1px 0 0;accent-color:{{accent}}"><span style="color:{{t.color}}">{{t.t}}</span></label>
+        </sc-for>
+      </section>
+      </sc-if>
+
+      <sc-if value="{{sel.hasNotes}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="notesHead" style="display:flex;flex-direction:column;gap:6px">
+        <h3 id="notesHead" style="margin:0;font-size:13px;font-weight:600">Verify notes</h3>
+        <p style="margin:0;font-size:14px;color:var(--text-2)">{{sel.notes}}</p>
+      </section>
+      </sc-if>
+      </sc-if>
+
+      <sc-if value="{{showHistory}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="histHead" style="display:flex;flex-direction:column;gap:8px">
+        <h3 id="histHead" style="margin:0;font-size:13px;font-weight:600">Changes</h3>
+        <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{sel.history}}" as="e" hint-placeholder-count="4">
+            <li style="display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;font-size:13px"><span style="color:var(--muted)">{{e.when}}</span><span>{{e.text}} <span style="color:var(--muted)">· {{e.src}}</span></span></li>
+          </sc-for>
+        </ol>
+      </section>
+      <sc-if value="{{sel.hasCommits}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="commitHead" style="display:flex;flex-direction:column;gap:8px">
+        <h3 id="commitHead" style="margin:0;font-size:13px;font-weight:600">Commits</h3>
+        <sc-for list="{{sel.commits}}" as="m" hint-placeholder-count="2">
+          <div style="display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;font-size:13px"><code style="font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--text-2)">{{m.sha}}</code><span>{{m.subject}}</span><span style="color:var(--muted)">{{m.when}}</span></div>
+        </sc-for>
+      </section>
+      </sc-if>
+      </sc-if>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line)">
+      <button type="button" onClick="{{copyPrompt}}" style="min-height:36px;padding:0 12px;border:0;border-radius:6px;background:var(--soft)">{{copyText}}</button>
+      <span style="flex:1"></span>
+      <button type="button" onClick="{{toggleArchive}}" style="display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:0;border-radius:6px;background:transparent">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v3H2zM3 6v7h10V6M6.5 9h3"></path></svg>{{archiveText}}
+      </button>
+    </div>
+  </aside>
+  </sc-if>
+
+<sc-if value="{{palOpen}}" hint-placeholder-val="{{ false }}">
+  <div style="position:absolute;inset:0;z-index:20;display:flex;justify-content:center;align-items:flex-start;padding-top:96px">
+    <button type="button" onClick="{{closePalette}}" aria-label="Close search" style="position:absolute;inset:0;border:0;background:var(--scrim);cursor:default"></button>
+    <div role="dialog" aria-modal="true" aria-label="Search cards and commands" style="position:relative;width:min(600px,calc(100% - 32px));background:var(--pop);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="color:var(--muted)"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5l3 3"></path></svg>
+        <input autoFocus="{{ true }}" value="{{pq}}" onChange="{{setPq}}" onKeyDown="{{palKey}}" placeholder="Search cards, #id, or type a command" aria-label="Search cards and commands" style="flex:1;height:52px;border:0;background:transparent;font:inherit;font-size:16px;color:var(--text);outline-offset:-3px">
+        <kbd style="font:inherit;font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted)">Esc</kbd>
+      </div>
+      <div style="max-height:420px;overflow-y:auto;padding:6px">
+        <sc-if value="{{hasCardHits}}" hint-placeholder-val="{{ true }}">
+          <h2 style="margin:6px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)">Cards</h2>
+          <sc-for list="{{cardHits}}" as="h" hint-placeholder-count="4">
+            <button type="button" class="opt" onClick="{{h.run}}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:8px;text-align:left;{{h.style}}">
+              <span style="flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums">{{h.ref}}</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{h.title}}</span><span style="font-size:12px;color:var(--muted)">{{h.col}}</span>
+            </button>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{hasCmdHits}}" hint-placeholder-val="{{ true }}">
+          <h2 style="margin:8px 10px 4px;font-size:12px;font-weight:600;color:var(--muted)">Commands</h2>
+          <sc-for list="{{cmdHits}}" as="h" hint-placeholder-count="4">
+            <button type="button" class="opt" onClick="{{h.run}}" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:8px;text-align:left;{{h.style}}">
+              <span style="flex:1">{{h.title}}</span><span style="font-size:12px;color:var(--muted)">{{h.col}}</span>
+            </button>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{noHits}}" hint-placeholder-val="{{ false }}">
+          <p style="margin:12px;font-size:14px;color:var(--muted)">Nothing matches "{{pq}}". Archived cards are not searched.</p>
+        </sc-if>
+      </div>
+      <p style="margin:0;padding:8px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)">↑ ↓ to move · Enter to open · Esc to close · Ctrl F again for the browser's find</p>
+    </div>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2563eb","options":["#2563eb","#0f766e","#7c3aed","#c2410c"]},"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  seed() {
+    const t = (s, d) => ({ t: s, d: !!d });
+    return [
+      { id: 12, taskId: 'J1979.2', title: 'Decode mode 06 on-board monitor results', type: 'feature', label: 'J1979', col: 'backlog', pri: 2, age: '3d', desc: 'Mode 06 returns test IDs with min, max and value. Map the TIDs for the common monitors and show them in the live view.' },
+      { id: 31, taskId: 'OTA.4', title: 'Pick the delta format for firmware images', type: 'decision', label: 'OTA', col: 'backlog', pri: 3, age: '5h', needs: true, desc: 'bsdiff gives smaller patches, a block diff is simpler to resume. Answer in the question dialog.' },
+      { id: 18, taskId: 'REC.1', title: 'Ring buffer drops frames above 2 kHz', type: 'bug', label: 'Recorder', col: 'todo', pri: 4, age: '1d', desc: 'At 2 kHz the writer thread falls behind and the buffer overwrites unread frames.', subtasks: [t('Reproduce with the 2 kHz bench trace', 1), t('Measure writer latency'), t('Double the buffer or batch writes')] },
+      { id: 22, taskId: 'J1979.5', title: 'Read freeze frame PIDs on ignition off', type: 'feature', label: 'J1979', col: 'todo', pri: 2, age: '2d', desc: 'Request mode 02 freeze frame data before the ECU sleeps.' },
+      { id: 27, taskId: '', title: 'Bump bun to 1.3 in CI', type: 'task', label: '', col: 'todo', pri: 1, age: '6d', desc: 'CI still pins 1.2.' },
+      { id: 24, taskId: 'OTA.2', title: 'Resume interrupted downloads from the last block', type: 'feature', label: 'OTA', col: 'in-progress', pri: 3, age: '12m', agent: 'claude', commits: [['c41e09a', 'OTA.2 store last acked block', '25m'], ['9d2b7f3', 'OTA.2 range request on reconnect', '12m']], desc: 'A dropped connection restarts the whole image today. Keep the last acknowledged block and ask the server for the rest.', subtasks: [t('Persist the last acked block', 1), t('Range request on reconnect', 1), t('Verify the image hash after resume'), t('Give up after 3 failed resumes')],
+        links: [['Related', 31, 'Pick the delta format for firmware images', 'Plan']],
+        history: [['1d', 'created in Plan', 'ui'], ['1d', 'moved Plan → Todo', 'ui'], ['1h', 'claimed, In progress', 'mcp:claude'], ['20m', 'verify notes updated', 'mcp:claude']] },
+      { id: 19, taskId: 'REC.3', title: 'Write recordings as CSV with a header row', type: 'task', label: 'Recorder', col: 'in-progress', pri: 2, age: '4h', blocked: true, desc: 'Blocked on the column naming in #31.' },
+      { id: 15, taskId: 'J1979.4', title: 'VIN request times out on CAN FD adapters', type: 'bug', label: 'J1979', col: 'verify', pri: 4, age: '40m', needs: true,
+        desc: 'Adapters that speak CAN FD answer the mode 09 VIN request in one FD frame. The ISO-TP reader waits for consecutive frames that never come and times out after 5 s.',
+        subtasks: [t('Accept a single-frame FD response', 1), t('Keep the classic multi-frame path', 1), t('Test with a recorded FD trace', 1)],
+        steps: [t('Flash the build to the bench unit', 1), t('Connect the CAN FD adapter and request the VIN'), t('VIN shows within 1 s')],
+        notes: 'A first frame with a payload over 8 bytes now counts as complete. Tests pass. Not tried on a real car.',
+        links: [['Covers', 17, 'VIN empty on a 2022 test car', 'Merged'], ['Related', 22, 'Read freeze frame PIDs on ignition off', 'Todo']],
+        commits: [['a3f91c2', 'J1979.4 accept single-frame FD responses', '2h'], ['7be0d14', 'J1979.4 test with recorded FD trace', '1h']],
+        history: [['2d', 'created in Plan', 'ui'], ['2d', 'moved Plan → Todo', 'ui'], ['3h', 'claimed, In progress', 'mcp:claude'], ['40m', 'moved In progress → Verify', 'mcp:claude'], ['35m', 'priority High → Urgent', 'ui']] },
+      { id: 21, taskId: 'WEB.2', title: 'Search finds cards by #id', type: 'feature', label: 'Web UI', col: 'verify', pri: 1, age: '1h', needs: true, commits: [['5e7c2aa', 'WEB.2 match #id and merged cards', '1h']], desc: 'Typing 320 or #320 finds that card, or the card it was merged into.', steps: [t('Search #15 with a label filter on'), t('Search a merged card id')] },
+      { id: 9, taskId: 'J1979.1', title: 'Mode 01 PID table from the spec', type: 'feature', label: 'J1979', col: 'done', pri: 2, age: '1w', desc: 'All mode 01 PIDs with scaling.' },
+      { id: 11, taskId: 'WEB.1', title: 'Copy prompt button on cards', type: 'feature', label: 'Web UI', col: 'done', pri: 3, age: '4d', desc: 'One click copies the agent prompt for a card.' },
+      { id: 8, taskId: 'OTA.1', title: 'Sign firmware images', type: 'feature', label: 'OTA', col: 'done', pri: 4, age: '2w', desc: 'Ed25519 signature checked before flashing.' },
+      { id: 5, taskId: '', title: 'Try a SQLite store for cards', type: 'task', label: '', col: 'backlog', pri: 0, age: '3w', archived: true, desc: 'Dropped: markdown files stay the source of truth.' }
+    ];
+  }
+  renderVals() {
+    const S = this.state || {};
+    const accent = this.props.accent ?? '#2563eb';
+    const dark = S.dark === undefined ? !!this.props.dark : S.dark;
+    const cards = S.cards || this.seed();
+    const sel = S.sel === undefined ? 24 : S.sel;
+    const tab = S.tab || 'details';
+    const set = (p) => this.setState(p);
+    const upd = (id, patch) => set({ cards: cards.map((c) => c.id === id ? Object.assign({}, c, patch) : c), pill: null });
+    const PRI = ['None', 'Low', 'Medium', 'High', 'Urgent'];
+    const COLS = [['backlog', 'Plan', '#64748b'], ['todo', 'Todo', '#d97706'], ['in-progress', 'In progress', '#7c3aed'], ['verify', 'Verify', '#e11d48'], ['done', 'Done', '#16a34a']];
+    const colOf = (k) => COLS.find((c) => c[0] === k) || [k, k, '#64748b'];
+    const TYPES = { bug: 'Bugs', feature: 'Features', task: 'Tasks', decision: 'Decisions' };
+    const DOTS = { J1979: '#2563eb', OTA: '#0d9488', Recorder: '#c2410c', 'Web UI': '#7c3aed' };
+    const on = 'background:var(--nav-on);font-weight:600;', off = 'background:transparent;';
+    const live = cards.filter((c) => !c.archived);
+    const idQuery = (q) => /^#?\d+$/.test(q) ? +q.replace('#', '') : null;
+    const matches = (c) => (S.archivedView ? c.archived : !c.archived) && (!S.label || (S.label === '-' ? !c.label : c.label === S.label)) && (!S.type || c.type === S.type) && (!S.needs || c.needs) && (!S.agents || c.agent);
+    const barColor = (c, n) => c.pri >= n ? (c.col === 'done' ? 'var(--bar-done)' : 'var(--bar-on)') : 'var(--bar-off)';
+    const deco = (c) => ({
+      id: c.id, title: c.title, type: c.type, label: c.label, age: c.age, agent: c.agent || '',
+      ref: c.taskId ? '#' + c.id + ' · ' + c.taskId : '#' + c.id,
+      working: !!c.agent, needs: !!c.needs, blocked: !!c.blocked, archived: !!c.archived,
+      priName: PRI[c.pri], priAria: 'Priority ' + PRI[c.pri] + ', change priority of card ' + c.id,
+      urgent: c.pri === 4, bars: c.pri !== 4, urgentBg: c.col === 'done' ? '#64748b' : '#dc2626',
+      b1: barColor(c, 1), b2: barColor(c, 2), b3: barColor(c, 3),
+      titleColor: c.col === 'done' ? 'var(--muted)' : 'var(--text)',
+      typeBg: 'var(--' + c.type + '-bg)', typeFg: 'var(--' + c.type + ')',
+      showLabel: !!c.label && !S.label, dot: DOTS[c.label] || '#94a3b8',
+      hasTasks: !!(c.subtasks && c.subtasks.length), tasksText: c.subtasks ? c.subtasks.filter((x) => x.d).length + '/' + c.subtasks.length : '',
+      hasCommits: !!(c.commits && c.commits.length), commitsText: c.commits ? c.commits.length + (c.commits.length === 1 ? ' commit' : ' commits') : '',
+      ring: c.id === sel ? 'border-color:' + accent + ';box-shadow:0 0 0 1px ' + accent + ';' : '',
+      menuOpen: S.menu === c.id,
+      open: () => set({ sel: c.id, menu: null, pill: null }),
+      togglePri: () => set({ menu: S.menu === c.id ? null : c.id }),
+      priOpts: PRI.map((name, i) => ({ name, mark: i === c.pri ? 'Current' : '', pressed: String(i === c.pri), weight: i === c.pri ? 600 : 400, pick: () => this.setState({ menu: null, cards: cards.map((x) => x.id === c.id ? Object.assign({}, x, { pri: i }) : x) }) }))
+    });
+    const shown = cards.filter(matches);
+    const columns = COLS.map(([key, name, dot]) => {
+      const list = shown.filter((c) => c.col === key).sort((a, b) => key === 'done' ? 0 : b.pri - a.pri);
+      return { name, dot, count: String(list.length), cards: list.map(deco), empty: list.length === 0, emptyText: S.archivedView ? 'No archived cards here.' : live.some((c) => c.col === key) ? 'No cards match the filter.' : 'Nothing here yet.' };
+    });
+    const open = live.filter((c) => c.col !== 'done');
+    const go = (p) => set(Object.assign({ needs: false, agents: false, archivedView: false, pal: false }, p));
+    const views = [
+      ['All cards', String(open.length), !S.needs && !S.agents && !S.archivedView, () => go({})],
+      ['Needs you', String(live.filter((c) => c.needs).length), !!S.needs, () => go({ needs: !S.needs })],
+      ['Agents working', String(live.filter((c) => c.agent).length), !!S.agents, () => go({ agents: !S.agents })],
+      ['Archived', String(cards.filter((c) => c.archived).length), !!S.archivedView, () => go({ archivedView: !S.archivedView })]
+    ].map(([name, count, p, pick]) => ({ name, count, pressed: String(p), style: p ? on : off, pick }));
+    const types = Object.keys(TYPES).map((k) => ({ name: TYPES[k], swatch: 'var(--' + k + '-bg)', count: String(open.filter((c) => c.type === k).length), pressed: String(S.type === k), style: S.type === k ? on : off, pick: () => set({ type: S.type === k ? '' : k }) }));
+    const labels = Object.keys(DOTS).concat(['-']).map((k) => {
+      const mine = live.filter((c) => k === '-' ? !c.label : c.label === k);
+      const done = mine.filter((c) => c.col === 'done').length, ver = mine.filter((c) => c.col === 'verify').length;
+      const p = S.label === k;
+      return { name: k === '-' ? 'No label' : k, dot: DOTS[k] || '#94a3b8', progress: done + '/' + mine.length, donePct: mine.length ? Math.round(done * 100 / mine.length) : 0, verifyPct: mine.length ? Math.round(ver * 100 / mine.length) : 0, weight: done === mine.length ? 400 : 600, pressed: String(p), style: p ? on : off, pick: () => set({ label: p ? '' : k }) };
+    });
+    const filterParts = [S.label && (S.label === '-' ? 'No label' : S.label), S.type && TYPES[S.type], S.needs && 'Needs you', S.agents && 'Agents working'].filter(Boolean);
+    const c = cards.find((x) => x.id === sel);
+    const steps = (field) => (c[field] || []).map((x, i) => ({ t: x.t, d: x.d, color: x.d ? 'var(--muted)' : 'var(--text)', toggle: () => upd(c.id, { [field]: c[field].map((y, j) => j === i ? { t: y.t, d: !y.d } : y) }) }));
+    const pressedStyle = (p, bg, fg) => p ? 'background:' + bg + ';color:' + fg + ';font-weight:600;' : 'background:transparent;color:var(--text-2);';
+    const row = (key, name, icon, value, opts, extra) => Object.assign({ key, name, icon, value, isDot: true, isBars: false, urgent: false, dot: '#94a3b8', open: S.pill === key, toggle: () => set({ pill: S.pill === key ? null : key }),
+      opts: opts.map((o) => ({ name: o.name, dot: o.dot || 'transparent', mark: o.cur ? 'Current' : '', pressed: String(!!o.cur), weight: o.cur ? 600 : 400, pick: () => upd(c.id, o.patch) })) }, extra);
+    const rows = c ? [
+      row('status', 'Status', 'M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM5.5 8l1.8 1.8 3.2-3.3', colOf(c.col)[1], COLS.map(([k, n, d]) => ({ name: n, dot: d, cur: c.col === k, patch: { col: k } })), { dot: colOf(c.col)[2] }),
+      row('type', 'Type', 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z', c.type, Object.keys(TYPES).map((k) => ({ name: k, dot: 'var(--' + k + ')', cur: c.type === k, patch: { type: k } })), { dot: 'var(--' + c.type + ')' }),
+      row('priority', 'Priority', 'M3 13v-3M8 13V6M13 13V3', PRI[c.pri], PRI.map((n, i) => ({ name: n, dot: i === 4 ? '#dc2626' : 'transparent', cur: c.pri === i, patch: { pri: i } })), { isDot: false, urgent: c.pri === 4, isBars: c.pri !== 4, b1: barColor(c, 1), b2: barColor(c, 2), b3: barColor(c, 3) }),
+      row('label', 'Label', 'M2.5 3.5h7L13.5 8l-4 4.5h-7z', c.label || 'No label', Object.keys(DOTS).map((k) => ({ name: k, dot: DOTS[k], cur: c.label === k, patch: { label: k } })).concat([{ name: 'No label', dot: '#94a3b8', cur: !c.label, patch: { label: '' } }]), { dot: DOTS[c.label] || '#94a3b8' })
+    ] : [];
+    const selV = c ? Object.assign(deco(c), {
+      taskId: c.taskId, desc: c.desc || 'No description.', notes: c.notes || '',
+      hasNotes: !!c.notes, hasSteps: !!(c.steps && c.steps.length), hasLinks: !!(c.links && c.links.length),
+      subtasks: steps('subtasks'), steps: steps('steps'),
+      taskPct: c.subtasks ? Math.round(c.subtasks.filter((x) => x.d).length * 100 / c.subtasks.length) : 0,
+      stepsText: c.steps ? c.steps.filter((x) => x.d).length + ' of ' + c.steps.length : '',
+      links: (c.links || []).map(([kind, id, title, col]) => ({ kind, col, text: '#' + id + ' ' + title, open: () => cards.some((x) => x.id === id) && set({ sel: id, pill: null }) })),
+      commits: (c.commits || []).map(([sha, subject, when]) => ({ sha, subject, when })),
+      history: (c.history || [[c.age, 'created in ' + colOf(c.col)[1], 'ui']]).concat(c.archived ? [['now', 'archived', 'ui']] : []).map(([when, text, src]) => ({ when, text, src }))
+    }) : {};
+    // Command bar: cards first (title, task id, label or #id), then commands.
+    const pq = (S.pq || '').trim().toLowerCase();
+    const n = idQuery(pq);
+    const cardHitsRaw = pq ? live.filter((x) => n !== null ? x.id === n : (x.title + ' ' + x.taskId + ' ' + x.label).toLowerCase().includes(pq)).slice(0, 7) : live.filter((x) => x.needs).slice(0, 4);
+    const addCard = () => { const id = Math.max.apply(null, cards.map((x) => x.id)) + 1; this.setState({ pal: false, sel: id, tab: 'details', archivedView: false, cards: cards.concat([{ id, taskId: '', title: 'New card', type: 'task', label: S.label && S.label !== '-' ? S.label : '', col: 'backlog', pri: 0, age: 'now' }]) }); };
+    const cmds = [
+      ['Add card', 'Plan', addCard],
+      ['Show cards that need you', 'View', () => go({ needs: true })],
+      ['Show agents working', 'View', () => go({ agents: true })],
+      ['Show archived cards', 'View', () => go({ archivedView: true })],
+      [dark ? 'Switch to light mode' : 'Switch to dark mode', 'Theme', () => set({ dark: !dark, pal: false })]
+    ].concat(Object.keys(DOTS).map((k) => ['Filter by label ' + k, 'Label', () => set({ label: k, pal: false })]))
+      .filter(([t]) => !pq || n !== null ? !pq : t.toLowerCase().includes(pq));
+    const all = cardHitsRaw.map((x) => ({ ref: '#' + x.id, title: x.title, col: colOf(x.col)[1], run: () => set({ pal: false, sel: x.id, pill: null, archivedView: false }) }))
+      .concat(cmds.map(([title, col, run]) => ({ ref: '', title, col, run })));
+    const pi = Math.min(S.pi || 0, Math.max(all.length - 1, 0));
+    all.forEach((h, i) => { h.style = i === pi ? 'background:var(--soft);' : 'background:transparent;'; });
+    return {
+      accent, themeClass: dark ? 'dark' : '', darkPressed: String(dark), toggleDark: () => set({ dark: !dark }),
+      summary: open.length + ' open · ' + live.filter((x) => x.needs).length + ' need you',
+      boardTitle: S.archivedView ? 'Archived' : 'Board', archivedView: !!S.archivedView,
+      views, types, labels, columns,
+      hasFilter: filterParts.length > 0, filterText: filterParts.join(' · '),
+      clearFilters: () => set({ label: '', type: '', needs: false, agents: false }),
+      notifyPressed: String(!!S.notify), notifyText: S.notify ? 'Notifications on' : 'Notify me of questions', toggleNotify: () => set({ notify: !S.notify }),
+      addCard, hasSel: !!c, sel: selV, rows,
+      showDetails: tab === 'details', showHistory: tab === 'history',
+      detailsPressed: String(tab === 'details'), historyPressed: String(tab === 'history'),
+      detailsStyle: pressedStyle(tab === 'details', 'var(--pill)', 'var(--text)'), historyStyle: pressedStyle(tab === 'history', 'var(--pill)', 'var(--text)'),
+      tabDetails: () => set({ tab: 'details' }), tabHistory: () => set({ tab: 'history', pill: null }),
+      closePanel: () => set({ sel: null, menu: null, pill: null }),
+      setTitle: (e) => upd(sel, { title: e.target.value }),
+      setTaskId: (e) => upd(sel, { taskId: e.target.value }),
+      needsPressed: String(!!(c && c.needs)), blockedPressed: String(!!(c && c.blocked)),
+      needsStyle: pressedStyle(!!(c && c.needs), 'var(--need-bg)', 'var(--need)') + 'background-color:' + (c && c.needs ? 'var(--need-bg)' : 'var(--pill)') + ';',
+      blockedStyle: pressedStyle(!!(c && c.blocked), 'var(--block-bg)', 'var(--block)') + 'background-color:' + (c && c.blocked ? 'var(--block-bg)' : 'var(--pill)') + ';',
+      toggleNeeds: () => upd(sel, { needs: !c.needs }), toggleBlocked: () => upd(sel, { blocked: !c.blocked }),
+      copyText: S.copied === sel ? 'Prompt copied' : 'Copy prompt',
+      copyPrompt: () => { try { navigator.clipboard.writeText('Work on card #' + sel + ': ' + c.title); } catch (e) {} set({ copied: sel }); },
+      archiveText: c && c.archived ? 'Unarchive' : 'Archive',
+      toggleArchive: () => upd(sel, { archived: !c.archived, agent: '' }),
+      palOpen: !!S.pal, pq: S.pq || '',
+      openPalette: () => set({ pal: true, pq: '', pi: 0, menu: null, pill: null }),
+      closePalette: () => set({ pal: false }),
+      setPq: (e) => set({ pq: e.target.value, pi: 0 }),
+      palKey: (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); set({ pal: false }); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); set({ pi: Math.min(pi + 1, all.length - 1) }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); set({ pi: Math.max(pi - 1, 0) }); }
+        else if (e.key === 'Enter' && all[pi]) { e.preventDefault(); all[pi].run(); }
+      },
+      cardHits: all.filter((h) => h.ref), cmdHits: all.filter((h) => !h.ref),
+      hasCardHits: cardHitsRaw.length > 0, hasCmdHits: cmds.length > 0, noHits: all.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

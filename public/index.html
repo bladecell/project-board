@@ -4,43 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project board</title>
+<script>
+try {
+  const savedTheme = localStorage.getItem("board.theme");
+  if (savedTheme === "light" || savedTheme === "dark") document.documentElement.dataset.theme = savedTheme;
+} catch {}
+</script>
 <style>
-/* Reading: personal dev tool, calm kanban. ENERGY 1 / RHYTHM 1 / MOTION 1.
-   System fonts: instant and offline. One accent (teal), amber and red only for the two flags. */
+/* Reading: compact local workboard, calm flat sheets. ENERGY 1 / RHYTHM 2 / MOTION 1.
+   System fonts keep the board available offline; status colors carry workflow meaning. */
 :root {
-  color-scheme: light dark;
-  --blur: 6px;
-  --bar: rgb(255 255 255 / .5);
-  --wall: url(/contour-light.svg);
-  --bg: #f8fafc; --col: rgb(238 242 247 / .72); --card: #ffffff; --line: #cbd5e1; --line-soft: #e2e8f0;
-  --text: #0f172a; --muted: #475569; --accent: #2563eb; --accent-text: #ffffff;
-  --need-bg: #fbe3a8; --need-text: #4d3000; --block-bg: #f8d3d3; --block-text: #7a1010;
+  color-scheme: light;
+  --bg: #dbe2ec; --sheet: #f8fafc; --sheet-line: #cdd5e1; --lane: #eef2f6; --card: #fff;
+  --line: #e2e8f0; --line-soft: var(--soft); --line-strong: #94a3b8; --text: #0f172a; --text-2: #1e293b; --muted: #475569;
+  --accent: #2563eb; --accent-text: #fff; --soft: #f1f5f9; --nav-on:#fff; --nav-hover:rgb(255 255 255 / .55); --field:rgb(255 255 255 / .7); --panel: #f3f4fa; --panel-soft: #e4e9f2; --pill: #fff; --pop: #fff;
+  --focus: var(--accent); --g-surface:var(--pop); --g-solid:var(--pop); --g-text:var(--text); --g-muted:var(--muted); --g-primary:var(--accent); --g-border:var(--line); --g-shadow:0 10px 24px rgb(15 23 42 / .2);
+  --need-bg: #fbe3a8; --need-text: #4d3000; --need:#4d3000; --block-bg: #f8d3d3; --block-text: #7a1010; --block:#7a1010;
+  --agent-bg: #ede9fe; --agent-text: #4c1d95; --agent: var(--agent-text); --agent-dot: #7c3aed; --steps-bg: #fff7e6;
+  --bar-on: #334155; --bar-off: #d5dbe3; --bar-done: #94a3b8; --track: #c3ccd9;
+  --done-bar: #15803d; --verify-bar: #b45309; --link: #1d4ed8; --scrim: rgb(15 23 42 / .35);
+  --bug-bg:#f6dcd8; --bug:#7a2418; --feature-bg:#d6ebe6; --feature:#0b5148; --task-bg:#e3e6eb; --task:#36404e; --decision-bg:#e6def2; --decision:#46307a;
   --t-bug-bg: #f6dcd8; --t-bug: #7a2418; --t-feature-bg: #d6ebe6; --t-feature: #0b5148;
   --t-task-bg: #e3e6eb; --t-task: #36404e; --t-decision-bg: #e6def2; --t-decision: #46307a;
-  --link: #1d4ed8; --focus: #2563eb; --scrim: rgb(15 23 42 / .5);
-  --g-surface: rgb(255 255 255 / .7); --g-solid: #ffffff; --g-text: #1e293b; --g-muted: #475569;
-  --g-border: rgb(255 255 255 / .3); --g-primary: #6366f1; --g-shadow: 0 8px 32px rgb(0 0 0 / .1);
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --wall: url(/contour-dark.svg);
-    --bar: rgb(51 65 85 / .42);
-    --bg: #0f172a; --col: rgb(22 32 54 / .72); --card: #2c3b54; --line: #475569; --line-soft: #334155;
-    --text: #e2e8f0; --muted: #a8b3c4; --accent: #60a5fa; --accent-text: #0b1220;
-    --need-bg: #4d3c0e; --need-text: #ffdf9a; --block-bg: #5a2020; --block-text: #ffcdcd;
-    --t-bug-bg: #4a2723; --t-bug: #ffc9c0; --t-feature-bg: #1c4440; --t-feature: #a8eadf;
-    --t-task-bg: #353c48; --t-task: #cfd6e0; --t-decision-bg: #3b2f55; --t-decision: #d9cbf5;
-    --link: #93c5fd; --focus: #60a5fa; --scrim: rgb(0 0 0 / .6);
-    --g-surface: rgb(30 41 59 / .7); --g-solid: #1e293b; --g-text: #e2e8f0; --g-muted: #b4bfd0;
-    --g-border: rgb(255 255 255 / .15); --g-primary: #818cf8; --g-shadow: 0 8px 32px rgb(0 0 0 / .4);
-  }
+   :root:not([data-theme=light]) { color-scheme: dark; --bg:#0b1220; --sheet:#111a2b; --sheet-line:#24324a; --lane:#172236; --card:#1e2a40; --line:#2b3a55; --line-strong:#53658a; --text:#e2e8f0; --text-2:#cbd5e1; --muted:#a8b3c4; --accent:#60a5fa; --accent-text:#0b1220; --soft:#263450; --nav-on:#1e2a40; --nav-hover:rgb(255 255 255 / .06); --field:rgb(255 255 255 / .07); --panel:#151f33; --panel-soft:#263450; --pill:#1e2a40; --pop:#1e2a40; --need-bg:#4d3c0e; --need-text:#ffdf9a; --need:#ffdf9a; --block-bg:#5a2020; --block-text:#ffcdcd; --block:#ffcdcd; --agent-bg:#2e2350; --agent-text:#ddd6fe; --agent-dot:#a78bfa; --steps-bg:#29230f; --bar-on:#cbd5e1; --bar-off:#3a4a66; --bar-done:#64748b; --track:#2b3a55; --done-bar:#4ade80; --verify-bar:#fbbf24; --link:#93c5fd; --scrim:rgb(0 0 0 / .55); --bug-bg:#4a2723; --bug:#ffc9c0; --feature-bg:#1c4440; --feature:#a8eadf; --task-bg:#353c48; --task:#cfd6e0; --decision-bg:#3b2f55; --decision:#d9cbf5; --t-bug-bg:#4a2723; --t-bug:#ffc9c0; --t-feature-bg:#1c4440; --t-feature:#a8eadf; --t-task-bg:#353c48; --t-task:#cfd6e0; --t-decision-bg:#3b2f55; --t-decision:#d9cbf5; }
+}
+:root[data-theme=dark] {
+  color-scheme: dark; --bg:#0b1220; --sheet:#111a2b; --sheet-line:#24324a; --lane:#172236; --card:#1e2a40; --line:#2b3a55; --line-soft:var(--soft); --line-strong:#53658a; --text:#e2e8f0; --text-2:#cbd5e1; --muted:#a8b3c4; --accent:#60a5fa; --accent-text:#0b1220; --soft:#263450; --nav-on:#1e2a40; --nav-hover:rgb(255 255 255 / .06); --field:rgb(255 255 255 / .07); --panel:#151f33; --panel-soft:#263450; --pill:#1e2a40; --pop:#1e2a40; --need-bg:#4d3c0e; --need-text:#ffdf9a; --need:#ffdf9a; --block-bg:#5a2020; --block-text:#ffcdcd; --block:#ffcdcd; --agent-bg:#2e2350; --agent-text:#ddd6fe; --agent-dot:#a78bfa; --steps-bg:#29230f; --bar-on:#cbd5e1; --bar-off:#3a4a66; --bar-done:#64748b; --track:#2b3a55; --done-bar:#4ade80; --verify-bar:#fbbf24; --link:#93c5fd; --scrim:rgb(0 0 0 / .55); --bug-bg:#4a2723; --bug:#ffc9c0; --feature-bg:#1c4440; --feature:#a8eadf; --task-bg:#353c48; --task:#cfd6e0; --decision-bg:#3b2f55; --decision:#d9cbf5; --t-bug-bg:#4a2723; --t-bug:#ffc9c0; --t-feature-bg:#1c4440; --t-feature:#a8eadf; --t-task-bg:#353c48; --t-task:#cfd6e0; --t-decision-bg:#3b2f55; --t-decision:#d9cbf5;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); height: 100dvh; display: flex; flex-direction: column; }
-/* The wallpaper is its own fixed layer: scrolling never repaints a background-attachment: fixed body. */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--wall) center / cover no-repeat; pointer-events: none; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, select, input:not([type=checkbox]) { min-height: 44px; }
@@ -49,68 +45,35 @@ button:hover { background: var(--line); }
 button.primary { background: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.primary:hover { filter: brightness(1.1); }
 button.danger { color: var(--block-text); }
-input:not([type=checkbox]), select, textarea { width: 100%; background: var(--line-soft); border: 0; border-radius: 6px; padding: 0 10px; }
+input:not([type=checkbox]), select, textarea { width: 100%; background: var(--field); border: 0; border-radius: 6px; padding: 0 10px; }
 input:not([type=checkbox]):hover, select:hover, textarea:hover { background-color: var(--line); }
 select { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
-@media (prefers-color-scheme: dark) { select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a8b3c4' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a8b3c4' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); } }
+:root[data-theme=dark] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23a8b3c4' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); }
 textarea { padding: 10px; min-height: 120px; resize: vertical; line-height: 1.45; }
 
-header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin: 12px 16px 0; padding: 12px 16px; background: var(--bar); border-radius: 8px; -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
 .brand h1 { font-size: 20px; margin: 0; line-height: 1.2; }
 #summary { margin: 2px 0 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#search { flex: 1 1 200px; width: auto; min-width: 0; max-width: 260px; }
-.filters { min-width: 0; }
-header select { width: auto; min-width: 130px; }
-#topics { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-bottom: 2px; }
-#topics[hidden] { display: none; }
-.topic { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 12px; font-size: 13px; }
-.topic .tline { display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
-.topic .tname { font-weight: 600; }
-.topic .tnum { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
-.topic .tbar { display: flex; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.topic .tbar .d { background: var(--t-feature); }
-.topic .tbar .v { background: var(--need-text); opacity: .7; }
-.topic.finished .tname { font-weight: 400; color: var(--muted); }
-.topic[aria-pressed=true] { background: var(--accent); color: var(--accent-text); }
-.topic[aria-pressed=true] .tname, .topic[aria-pressed=true] .tnum { color: inherit; }
-.topic[aria-pressed=true] .tbar { background: rgb(255 255 255 / .35); }
-.topic[aria-pressed=true] .tbar .d { background: var(--accent-text); }
-#needs[aria-pressed=true] { background: var(--need-bg); color: var(--need-text); font-weight: 600; }
-#banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: 6px; background: var(--block-bg); color: var(--block-text); }
+#banner { position:fixed; z-index:12; left:260px; right:8px; top:8px; margin:0; padding:10px 14px; border-radius:8px; background:var(--block-bg); color:var(--block-text); }
 #banner[hidden] { display: none; }
 
-#board { scroll-padding-inline: 16px; flex: 1; min-height: 0; display: flex; gap: 12px; padding: 16px; overflow-x: auto; align-items: flex-start; scroll-snap-type: x proximity; }
-.column { flex: 0 0 292px; max-width: 86vw; background: var(--col-fill, var(--tint)); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 8px; scroll-snap-align: start; max-height: 100%; }
-.column[data-col="backlog"] { --tint: rgb(203 213 225 / .5); }
-.column[data-col="todo"] { --tint: rgb(236 226 190 / .5); }
-.column[data-col="in-progress"] { --tint: rgb(217 212 238 / .5); }
-.column[data-col="verify"] { --tint: rgb(232 202 214 / .5); }
-.column[data-col="done"] { --tint: rgb(204 228 208 / .5); }
-@media (prefers-color-scheme: dark) {
-  .column[data-col="backlog"] { --tint: rgb(51 65 85 / .45); }
-  .column[data-col="todo"] { --tint: rgb(84 70 40 / .42); }
-  .column[data-col="in-progress"] { --tint: rgb(62 48 96 / .42); }
-  .column[data-col="verify"] { --tint: rgb(88 48 70 / .42); }
-  .column[data-col="done"] { --tint: rgb(42 72 52 / .42); }
-}
 .column h2 { margin: 4px 12px 0; font-size: 13px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
 .column h2 .count { color: var(--muted); font-weight: 400; font-size: 13px; font-variant-numeric: tabular-nums; }
-.column h2 .sort { margin-left: auto; background: none; border: 0; padding: 2px 6px; border-radius: 6px; color: var(--muted); font: inherit; font-size: 12px; font-weight: 400; cursor: pointer; }
+.column h2 .sort { margin-left: auto; min-height: 28px; background: none; border: 0; padding: 2px 6px; border-radius: 6px; color: var(--muted); font: inherit; font-size: 12px; font-weight: 400; cursor: pointer; }
 .column h2 .sort:hover { background: var(--line-soft); color: inherit; }
 .column.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
-.list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 24px; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.list { display: flex; flex:1; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 24px; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .empty { color: var(--muted); font-size: 13px; padding: 4px 10px; margin: 0; }
-.card { flex: none; background: var(--card); border-radius: 6px; padding: 8px 10px; cursor: grab; display: flex; flex-direction: column; gap: 6px; }
-.card:hover { background: var(--line-soft); }
+.card { flex: none; background: var(--card); border-radius: 8px; padding: 8px 10px 10px; cursor: grab; display: flex; flex-direction: column; gap: 6px; }
+.card:hover { border-color: var(--line-strong); }
 .card.dragging { opacity: .4; }
 .card-open { display: block; width: 100%; min-height: 0; padding: 0; background: none; border-radius: 4px; text-align: left; font-size: 14px; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; cursor: inherit; pointer-events: none; }
 .card-open:hover { background: none; }
 .card:has(.card-open:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; }
 @supports selector(:has(a)) { .card-open:focus-visible { outline: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.meta { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 18px; color: var(--muted); }
-.tags { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.meta { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--muted); }
+.tags { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; }
 .pill { padding: 0 6px; border-radius: 4px; font-weight: 600; line-height: 18px; }
 .pill.bug { background: var(--t-bug-bg); color: var(--t-bug); }
 .pill.feature { background: var(--t-feature-bg); color: var(--t-feature); }
@@ -119,21 +82,19 @@ header select { width: auto; min-width: 130px; }
 .ref { font-variant-numeric: tabular-nums; }
 .chip { padding: 0 6px; line-height: 18px; background: var(--line-soft); border-radius: 4px; max-width: 100%; overflow-wrap: anywhere; }
 .card { position: relative; }
-.meta-end { flex: none; display: grid; justify-items: end; align-items: start; width: 56px; }
+.meta-end { flex: 0 9 auto; min-width: 56px; display: grid; grid-template-columns: minmax(0, auto); justify-content: end; justify-items: end; align-items: center; }
 .meta-end > * { grid-area: 1 / 1; }
-.card-acts { display: flex; margin: -5px -4px 0 0; opacity: 0; pointer-events: none; }
+.card-acts { display: flex; margin-right: -6px; opacity: 0; pointer-events: none; }
 .card:hover .card-acts, .card:focus-within .card-acts { opacity: 1; pointer-events: auto; }
-.card:hover .age, .card:focus-within .age { opacity: 0; }
+.card:hover :is(.age, .agent), .card:focus-within :is(.age, .agent) { opacity: 0; }
 .card-act { width: 28px; height: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; background: transparent; color: var(--muted); }
 .card-act:hover { background: transparent; color: var(--text); }
 .card-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-@media (hover: none) { .meta-end { width: auto; display: flex; align-items: center; gap: 2px; } .card-acts { opacity: 1; pointer-events: auto; margin: 0; } .card:hover .age { opacity: 1; } .card-act { width: 44px; height: 44px; min-height: 44px; } }
-/* Glass: the Move popover, a floating layer above the board. Items are flat. */
-#movePop { margin: 0; inset: auto; min-width: 208px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid var(--g-border); border-radius: 16px; background: var(--pop, color-mix(in srgb, var(--g-solid) 92%, transparent)); color: var(--g-text); box-shadow: var(--g-shadow); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); --focus: var(--g-primary); }
-@supports not (backdrop-filter: blur(1px)) { #movePop { background: var(--g-solid); } }
+@media (hover: none) { .meta-end { display: flex; gap: 2px; } .card-acts { opacity: 1; pointer-events: auto; margin: 0; } .card:hover :is(.age, .agent), .card:focus-within :is(.age, .agent) { opacity: 1; } .card-act { width: 44px; height: 44px; min-height: 44px; } }
+#movePop { margin: 0; inset: auto; min-width: 208px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid var(--g-border); border-radius: 8px; background: var(--pop); color: var(--g-text); box-shadow: var(--g-shadow); }
 #movePop p { margin: 0; padding: 6px 10px 4px; font-size: 12px; font-weight: 600; color: var(--g-muted); }
 #movePop ul { list-style: none; margin: 0; padding: 0; }
-#movePop button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 0 10px; background: transparent; border-radius: 8px; text-align: left; color: inherit; }
+#movePop button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 0 10px; background: transparent; border-radius: 6px; text-align: left; color: inherit; }
 #movePop button:hover:not(:disabled) { background: var(--line-soft); }
 #movePop button:focus-visible { outline-offset: -3px; }
 #movePop button:disabled { color: var(--g-muted); cursor: default; }
@@ -144,56 +105,43 @@ header select { width: auto; min-width: 130px; }
 #promptDlg { width: min(560px, 100vw - 24px); }
 .agent { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--line-soft); color: var(--muted); }
 .agent .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .55; flex: none; }
-.agent.live { color: var(--text); font-weight: 600; }
-.agent.live .dot { opacity: 1; background: var(--accent); }
+.agent.live { background: var(--agent-bg); color: var(--agent-text); font-weight: 600; }
+.agent.live .dot { opacity: 1; background: var(--agent-dot); }
+#dlgAgent .agent { padding: 0; background: none; font-size: 13px; }
 #dlgAgent { margin: 0 0 8px; }
-@media (prefers-reduced-motion: no-preference) { .agent.live .dot { animation: agent-pulse 2.4s ease-in-out infinite; } }
-@keyframes agent-pulse { 50% { opacity: .3; } }
 .flag { font-size: 12px; font-weight: 600; line-height: 18px; padding: 0 6px; border-radius: 4px; }
 .flag.need { background: var(--need-bg); color: var(--need-text); }
 .flag.block { background: var(--block-bg); color: var(--block-text); }
 .drop-line { height: 3px; border-radius: 2px; background: var(--accent); flex: none; }
-.add-open { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: flex-start; background: transparent; color: var(--muted); padding: 0 10px; font-size: 14px; }
+.add-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; justify-content: flex-start; background: transparent; color: var(--muted); padding: 0 10px; font-size: 14px; }
 .add-open:hover { background: var(--card); color: var(--text); }
 .add-open svg, .composer-close svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .composer { display: flex; flex-direction: column; gap: 8px; }
 .composer textarea { min-height: 64px; padding: 8px 10px; resize: none; background: var(--card); font-size: 14px; line-height: 1.4; }
 .composer textarea:hover { background: var(--card); }
-.composer-actions { display: flex; gap: 8px; align-items: center; }
-.composer-actions select { flex: 1 1 0; width: auto; min-width: 0; }
-.composer-close { background: transparent; color: var(--muted); width: 44px; padding: 0; display: grid; place-items: center; }
+.composer-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.composer-actions > * { min-height: 36px; }
+.composer-actions select { flex: 1 1 100%; min-height: 36px; font-size: 14px; }
+.composer-close { background: transparent; color: var(--muted); width: 36px; padding: 0; display: grid; place-items: center; }
 .composer-close:hover { background: var(--card); color: var(--text); }
 
-/* No blur, opaque panels, no wallpaper: for users who ask for less transparency, and where backdrop-filter is missing. */
-@media (prefers-reduced-transparency: reduce) {
-  :root { --blur: 0px; --bar: var(--card); --g-surface: var(--g-solid); --pop: var(--g-solid); --wall: none; }
-  .column { --col-fill: linear-gradient(var(--tint), var(--tint)) var(--bg); }
-  header, .column, dialog, #movePop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-@supports not (backdrop-filter: blur(1px)) {
-  :root { --bar: var(--card); --g-surface: var(--g-solid); --pop: var(--g-solid); --wall: none; }
-  .column { --col-fill: linear-gradient(var(--tint), var(--tint)) var(--bg); }
-}
-
-/* Glass: only the detail dialog. Everything else stays flat. */
-dialog { width: min(680px, 100vw); max-height: calc(100dvh - 32px); scrollbar-width: thin; scrollbar-color: var(--line) transparent; margin: auto; padding: 0; border: 1px solid var(--g-border); border-radius: 16px; background: var(--g-surface); color: var(--g-text); box-shadow: var(--g-shadow); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); --focus: var(--g-primary); }
-@supports not (backdrop-filter: blur(1px)) { dialog { background: var(--g-solid); } }
+dialog { max-height: calc(100dvh - 32px); margin:auto; padding:0; border:1px solid var(--line); background:var(--pop); color:var(--text); }
 dialog label.f { color: var(--g-muted); }
 dialog label.f > :not(span), dialog .checks label { color: var(--g-text); }
 dialog input[type=checkbox] { accent-color: var(--g-primary); }
 dialog .hint { color: var(--g-muted); }
+dialog input:not([type=checkbox], [type=radio]), dialog textarea { background: var(--soft); }
 dialog button.danger { color: var(--block-text); }
 dialog::backdrop { background: var(--scrim); }
 dialog form { padding: 20px; display: grid; gap: 16px; }
-#dlgTitle { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 .actions { padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px 12px; }
-.row > label { grid-column: span 2; min-width: 0; }
-.row > label:nth-child(n+4) { grid-column: span 3; }
 label.f { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 label.f > :not(span) { color: var(--text); font-size: 15px; }
-.checks { display: flex; gap: 20px; flex-wrap: wrap; }
+.checks { display: flex; gap: 8px; flex-wrap: wrap; }
 .checks label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.flag-toggle { min-height:32px; font-size:13px; font-weight:500; padding:0 12px; border:1px solid var(--line); background:var(--pill); border-radius:999px; }
+.flag-toggle[aria-pressed=true] { background:var(--need-bg); color:var(--need-text); }
+.flag-toggle[data-flag=blocked][aria-pressed=true] { background:var(--block-bg); color:var(--block-text); }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .actions { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
 .actions div { display: flex; gap: 8px; }
@@ -202,37 +150,38 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .log[hidden] { display: none; }
 #links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .lk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 6px; background: var(--line-soft); }
-.lk-kind { font-size: 12px; font-weight: 600; color: var(--g-muted); min-width: 92px; }
+.lk-kind { font-size: 12px; font-weight: 600; color: var(--g-muted); min-width: 64px; }
 .lk-open { flex: 1 1 200px; min-width: 0; min-height: 36px; padding: 0 6px; background: none; text-align: left; font-size: 14px; overflow-wrap: anywhere; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 .lk-open:hover { background: none; text-decoration-thickness: 2px; }
 .lk-open:disabled { color: var(--g-muted); text-decoration: none; cursor: default; }
 .lk-acts { display: flex; gap: 6px; margin-left: auto; }
-.lk-acts button { min-height: 36px; padding: 0 12px; font-size: 13px; }
-.lk-acts button:not(.primary) { background: var(--line); }
+.lk-acts button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.lk-acts button:not(.primary) { background: var(--pill); }
 .lk-acts button:not(.primary):hover { filter: brightness(.95); }
 .lk-col { font-size: 12px; color: var(--g-muted); white-space: nowrap; }
 .lk-why { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--g-muted); }
 .lk-why:empty { display: none; }
-.log h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+.log h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .log li { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 .log time, .log .src { color: var(--muted); font-variant-numeric: tabular-nums; }
 .log .src { margin-left: auto; }
 .log .hash { font-family: var(--mono); color: var(--muted); }
-.commits-n, .tasks-n { font-variant-numeric: tabular-nums; }
-.tasks-n.full { font-weight: 600; background: var(--t-feature-bg); color: var(--t-feature); border-radius: 4px; padding: 0 5px; }
+.commits-n, .tasks-n { padding: 0 6px; border-radius: 4px; background: var(--line-soft); font-variant-numeric: tabular-nums; }
+.tasks-n.full { font-weight: 600; background: var(--t-feature-bg); color: var(--t-feature); }
 .mdf { display: grid; gap: 6px; }
 .mdhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
-.mdhead label { flex: 1 1 200px; font-size: 13px; color: var(--g-muted); }
-.mdtools { margin-left: auto; }
+.mdhead label { flex: 1 1 auto; font-size: 13px; font-weight: 600; }
+.mdtools { margin-left: auto; white-space: nowrap; }
+.mdf:has(textarea:not([hidden])) .bar { display: none; }
 .mdtools { display: flex; align-items: center; gap: 8px; }
 .prog { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--g-muted); font-variant-numeric: tabular-nums; }
 .prog[hidden] { display: none; }
-.prog .bar { width: 64px; height: 4px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
+.prog .bar { width: 64px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .prog .bar i { display: block; height: 100%; width: 0; background: var(--g-primary); }
 .prog.full .bar i { background: var(--t-feature); }
-.mdhead .convert, .mdhead .edit { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .mdview { background: var(--line-soft); border-radius: 6px; padding: 10px 12px; min-height: 44px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; color: var(--g-text); }
+.mdf[data-field=howToVerify] .mdview, .mdf[data-field=howToVerify] textarea { background:var(--steps-bg); }
 .mdview[hidden], .mdf textarea[hidden] { display: none; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
@@ -254,22 +203,12 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .md a { color: var(--link); text-decoration: underline; }
 .md img { max-width: 100%; max-height: 360px; border-radius: 6px; display: block; }
 .hint { color: var(--muted); font-size: 13px; margin: 0; }
-@media (max-width: 600px) {
-  header { margin: 8px 8px 0; padding: 12px; gap: 12px; }
-  #search { flex-basis: 100%; max-width: none; }
-  .filters select { flex: 1 1 0; min-width: 0; }
-  #needs { flex: none; }
-  #board { padding: 8px 8px 12px; gap: 8px; }
-  #dlg { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
-  .row > label, .row > label:nth-child(n+4) { grid-column: span 3; }
-  .row > label:nth-child(5) { grid-column: span 6; }
-}
 #askDlg { width: min(560px, 100vw); }
 .ask-ref { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--g-muted); margin: 0; }
 #askHeading { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 .opts { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
 .opts[hidden], label.f[hidden] { display: none; }
-.opts legend .kind { margin-left: 6px; opacity: .8; }
+.opts legend .kind:not(:only-child) { margin-left: 6px; }
 #askGroups { display: grid; gap: 16px; }
 .qtabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); }
 .qtab { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 12px; margin-bottom: -1px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--g-muted); font: inherit; font-size: 14px; cursor: pointer; }
@@ -295,24 +234,200 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 .opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .answer-box { background: var(--t-feature-bg); color: var(--t-feature); border-radius: 8px; padding: 10px 12px; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .12s; } }
+
+body { height: 100dvh; display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 8px; padding: 8px; background: var(--bg); overflow: hidden; }
+body:has(.panel:not([hidden])) { grid-template-columns: 248px minmax(0, 1fr) 384px; }
+.sidebar { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 12px 4px; overflow-y: auto; }
+.brand { padding: 0 8px; }
+.sidebar button { min-height: 36px; border-radius: 8px; background: transparent; text-align: left; }
+.sidebar button:hover { background:var(--nav-hover); }
+.sidebar button[aria-pressed=true] { background:var(--nav-on); }
+.sidebar nav, .side-section, #typeFilters, #labelFilters { display: grid; gap: 2px; }
+.side-section h2 { margin: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+.side-item { display:flex; align-items:center; gap:8px; min-height:36px!important; padding:4px 10px; }
+.side-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.side-count { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.label-item { display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:5px; min-height:48px!important; }
+.label-line, .label-meter { display:flex; align-items:center; gap:7px; width:100%; }
+.label-dot, .lane-dot { width:8px; height:8px; border-radius:50%; flex:none; }
+.type-dot { flex:none; width:10px; height:10px; border-radius:3px; }
+.label-meter { gap:0; height:3px; border-radius:2px; background:var(--track); overflow:hidden; }
+.label-meter i { flex:none; height:100%; }
+.side-footer { margin-top:auto; display:grid; gap:4px; }
+.side-footer button, #searchOpen { background:var(--field); }
+.side-footer button, .board-head .primary, .panel-footer button { display:flex; align-items:center; gap:8px; }
+#searchOpen kbd { font:inherit; font-size:11px; padding:1px 6px; border:1px solid var(--line); border-radius:4px; }
+.sheet { min-width:0; min-height:0; display:flex; overflow:hidden; background:var(--sheet); border:1px solid var(--sheet-line); border-radius:12px; }
+.board-main { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
+.board-head { display:flex; align-items:center; gap:8px; margin:0; padding:12px 16px; border-bottom:1px solid var(--line); }
+.board-head .primary { min-height:36px; }
+.board-head h2 { margin:0; font-size:18px; }
+.board-head > span { flex:1; }
+#filterChips { display:flex; flex-wrap:wrap; gap:6px; }
+#filterChips button { display:flex; align-items:center; gap:6px; min-height:32px; padding:0 10px; background:var(--soft); }
+#board { flex:1; min-width:0; min-height:0; display:flex; align-items:stretch; gap:8px; padding:12px; overflow:auto; background:transparent; }
+.column { flex:1 0 208px; max-width:320px; min-width:208px; min-height:0; max-height:100%; display:flex; flex-direction:column; gap:8px; background:var(--lane); border-radius:10px; padding:10px; scroll-snap-align:start; }
+.column h2 { margin:0; min-height:28px; align-items:center; }
+.column h2::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:var(--lane-dot); }
+.column[data-col=backlog] { --lane-dot:#64748b; }
+.column[data-col=todo] { --lane-dot:#d97706; }
+.column[data-col="in-progress"] { --lane-dot:#7c3aed; }
+.column[data-col=verify] { --lane-dot:#e11d48; }
+.column[data-col=done] { --lane-dot:#16a34a; }
+.card { border:1px solid var(--line); cursor:grab; }
+.card:has(.card-open:focus-visible) { outline:none; box-shadow:inset 0 0 0 3px var(--accent); }
+.card.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.priority { flex:none; margin-left:-6px; width:28px; height:28px; min-height:28px!important; padding:0; display:grid; place-items:center; background:transparent; }
+.priority-bars { width:14px; height:12px; display:flex; align-items:end; gap:2px; }
+.priority-bars i { width:3px; background:var(--bar-off); border-radius:1px; }
+.priority-bars i:nth-child(1) { height:5px; }.priority-bars i:nth-child(2) { height:8px; }.priority-bars i:nth-child(3) { height:12px; }
+.priority-bars i.on { background:var(--bar-on); }
+.done .priority-bars i.on { background:var(--bar-done); }
+.urgent-mark { width:16px; height:16px; border-radius:4px; display:grid; place-items:center; background:#dc2626; color:#fff; font-size:11px; font-weight:700; }
+.priority-pop { position:fixed; inset:0 auto auto 0; z-index:5; width:176px; margin:0; padding:4px; display:grid; background:var(--pop); border:1px solid var(--line); border-radius:8px; box-shadow:0 10px 24px rgb(15 23 42 / .2); }
+.priority-pop button { display:flex; align-items:center; justify-content:space-between; min-height:36px; padding:0 10px; background:transparent; text-align:left; }
+.priority-pop button:hover { background:var(--soft); }
+.priority-pop .cur { color:var(--muted); font-size:12px; font-weight:400; }
+.priority-pop button[aria-pressed=true] { font-weight:600; }
+[popover]:not(:popover-open) { display:none; }
+.meta-end .agent { max-width:min(160px,45vw); min-width:0; }
+.meta-end .agent span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.meta > .ref { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.panel { --soft:var(--panel-soft); --line-soft:var(--panel-soft); flex:0 0 384px; min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--sheet-line); border-radius:12px; overflow:hidden; }
+.panel[hidden] { display:none; }
+.panel-head { padding:12px 12px 0 16px; display:grid; gap:8px; }
+#form { flex:1; min-height:0; display:flex; flex-direction:column; }
+#form .panel-footer { flex:none; }
+#form .panel-body[hidden] { display:none; }
+#form .f { color:var(--text-2); }
+#form label.f > :not(span) { color:var(--text); }
+#form > .panel-body > .f { color:var(--text-2); }
+#form #optBox { display:grid; }
+#form #optBox[hidden] { display:none; }
+#form .log { border-top:0; padding-top:0; }
+.mdf .mdhead { gap:8px; }
+.panel .mdview { padding:0; min-height:0; background:none; font-size:14px; }
+.panel .mdf[data-field=howToVerify] .mdview { padding:10px 12px; border-radius:8px; }
+.mdf:has(textarea[hidden]) .convert { display:none; }
+.mdhead .mdtools button { min-height:30px; padding:0 10px; font-size:13px; }
+#dlgAgent { padding:8px 10px; border-radius:8px; background:var(--agent-bg); color:var(--agent-text); }
+.property-list { position:relative; }
+.property-value { justify-self:end; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.property-value[aria-expanded=true] { border-color:var(--accent); }
+.property-value::after { content:""; flex:none; width:12px; height:12px; margin-left:auto; background:var(--muted); mask:url("/icons/chevron-down.svg") center/contain no-repeat; -webkit-mask:url("/icons/chevron-down.svg") center/contain no-repeat; }
+.property-pop { position:fixed; inset:0 auto auto 0; z-index:6; width:210px; margin:0; padding:4px; display:grid; background:var(--pop); border:1px solid var(--line); border-radius:8px; box-shadow:0 10px 24px rgb(15 23 42 / .2); }
+.property .property-pop button { justify-content:flex-start; border:0; border-radius:6px; background:transparent; }
+.property .property-pop button:is(:hover, [aria-pressed=true]) { background:var(--soft); }
+.property .property-pop input { width:100%; text-align:left; border-radius:6px; margin:4px 0; }
+.property-pop .label-hint { color:var(--block-text); font-size:12px; margin:0; padding:4px 8px; }
+.property select[hidden], .property input[hidden] { display:none; }
+.panel-ref { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+.panel-ref > :first-child { flex:1; font-weight:400; font-variant-numeric:tabular-nums; }
+#close { display:grid; place-items:center; width:32px; min-height:32px; padding:0; background:transparent; }
+#close:hover, #archiveCard:hover { background:var(--soft); }
+#archiveCard { background:transparent; }
+.panel-footer button { min-height:36px; padding:0 12px; }
+#panelTitle { display:block; width:calc(100% + 8px); margin:0 -4px; min-height:0; field-sizing:content; resize:none; padding:4px; border:0; background:transparent; font-size:19px; font-weight:700; line-height:1.3; }
+.panel-tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); }
+.panel-tabs button { min-height:36px; background:transparent; }
+.panel-tabs button[aria-pressed=true] { background:var(--pill); font-weight:600; }
+.panel-body { flex:1; min-height:0; overflow:auto; padding:12px 16px 20px; display:grid; align-content:start; gap:16px; }
+.property { display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:40px; }
+.property > .ui-icon { color:var(--muted); }
+.property > label { color:var(--text-2); }
+.property button, .property input { min-height:32px; height:32px; border:1px solid var(--line); background:var(--pill); border-radius:999px; font-size:13px; font-weight:500; }
+.property > :is(button, input):hover, .flag-toggle:hover { border-color:var(--line-strong); }
+.property > input { width:130px; text-align:right; }
+.property button { display:flex; align-items:center; gap:6px; padding:0 10px; }
+.panel-footer { display:flex; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
+.panel-footer span { flex:1; }
+#searchDlg { width:min(600px,calc(100vw - 24px)); margin:12vh auto auto; border-radius:10px; border:1px solid var(--line); background:var(--pop); color:var(--text); }
+#searchDlg form { display:grid; gap:8px; padding:10px; }
+#searchResults { max-height:min(420px,60vh); overflow:auto; display:grid; }
+#searchResults .search-group { margin:8px 10px 2px; font-size:12px; color:var(--muted); }
+#searchResults button { min-height:44px; display:flex; align-items:center; gap:10px; background:transparent; text-align:left; }
+#searchResults button > :first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#searchResults .side-count { flex:none; margin-left:auto; }
+#searchResults button[aria-selected=true] { background:var(--soft); }
+.archived-note { margin:0 12px; padding:8px 12px; border-radius:8px; background:var(--soft); color:var(--text-2); font-size:13px; }
+.archived .card { cursor:pointer; }
+#askDlg { background:var(--pop); color:var(--text); border-color:var(--line); border-radius:12px; }
+#promptDlg { background:var(--pop); color:var(--text); border-color:var(--line); border-radius:10px; }
+#askDlg form, #promptDlg form { background:var(--pop); }
+#movePop { color:var(--text); border-color:var(--line); }
+@media (hover:none) {
+  .priority { width:44px; height:44px; min-height:44px!important; margin-left:-10px; }
+  #searchOpen kbd { display:none; }
+  .property button, .property input, .property select, .panel-ref button, .panel-footer button { min-height:44px!important; height:44px; }
+  #close { width:44px; }
+  .flag-toggle { min-height:44px!important; height:44px; }
+  .card-acts { opacity:1; pointer-events:auto; }
+}
+@media (max-width:860px) {
+  body, body:has(.panel:not([hidden])) { height:auto; min-height:100dvh; display:flex; flex-direction:column; overflow:auto; }
+  #banner { left:8px; }
+  .sidebar { flex:none; overflow:visible; display:grid; grid-template-columns:1fr auto; gap:8px; }
+  .sidebar nav { grid-column:1/-1; display:flex; flex-wrap:wrap; }
+  .side-section { display:grid; grid-column:1/-1; }
+  .side-footer { display:flex; flex-wrap:wrap; margin:0; }
+  .sheet { flex:none; min-height:65vh; }
+  #board { min-height:65vh; overflow:auto; scroll-snap-type:x proximity; scroll-padding:12px; }
+  .panel { flex:1 1 auto; width:100%; min-height:480px; }
+  .board-head { flex-wrap:wrap; }
+  .panel[hidden] { display:none; }
+  .panel-open { scroll-margin-top:8px; }
+}
+@media (max-width:520px) {
+  .sidebar { grid-template-columns:1fr; }
+  .sidebar nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .side-footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #typeFilters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .column { flex-basis:min(280px,80vw); }
+  .sheet { min-height:60vh; }
+  .panel { min-height:70vh; }
+}
+@media (hover:none) {
+  .lk-acts button, .mdhead .mdtools button, .column h2 .sort, .add-open, .composer-actions > *, .composer-actions select, .priority-pop button, #movePop button, .board-head .primary, .side-footer button, .panel-tabs button, #filterChips button { min-height:44px; }
+  .composer-close { width:44px; }
+  .lk-open { min-height:44px; }
+  .sidebar .side-item { min-height:44px!important; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
+.ui-icon { display:inline-block; flex:none; width:16px; height:16px; background:currentColor; mask:var(--icon-url) center/contain no-repeat; -webkit-mask:var(--icon-url) center/contain no-repeat; }
 </style>
 </head>
 <body>
-<header>
+<aside class="sidebar" aria-label="Board controls">
   <div class="brand"><h1 id="name">Board</h1><p id="summary"></p></div>
-  <div class="filters">
-    <input id="search" type="search" placeholder="Search cards" aria-label="Search cards" maxlength="100">
-    <select id="type" aria-label="Type"><option value="">All types</option><option value="bug">Bugs</option><option value="feature">Features</option><option value="task">Tasks</option><option value="decision">Decisions</option></select>
-    <button id="needs" type="button" aria-pressed="false">Needs you</button>
-    <button id="notify" type="button" aria-pressed="false" hidden title="Desktop notification when a new question arrives">Notify me</button>
+  <button id="searchOpen" type="button" class="side-item" aria-label="Search cards, Ctrl F"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/magnifying-glass.svg')"></span><span class="side-name">Search</span><kbd class="side-count">Ctrl F</kbd></button>
+  <nav id="views" aria-label="Views"></nav>
+  <section class="side-section" aria-labelledby="typesHead"><h2 id="typesHead">Type</h2><div id="typeFilters"></div></section>
+  <section class="side-section" aria-labelledby="labelsHead"><h2 id="labelsHead">Labels</h2><div id="labelFilters"></div></section>
+  <div class="side-footer">
+    <button id="themeToggle" class="theme-button" type="button" aria-pressed="false"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/moon.svg')"></span> Dark mode</button>
+    <button id="notify" type="button" aria-pressed="false" hidden title="Desktop notification when a new question arrives"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/bell.svg')"></span> Notify me</button>
+    <span id="version" class="side-count"></span>
   </div>
-  <nav id="topics" aria-label="Topics"></nav>
-</header>
+</aside>
 <div id="banner" role="alert" hidden></div>
 <div id="movePop" popover role="group" aria-labelledby="movePopTitle"><p id="movePopTitle"></p><ul id="moveList"></ul></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="promptDlg" aria-label="Prompt to copy"><form method="dialog"><p class="hint">Copy this with Ctrl+C, then paste it into your agent.</p><textarea id="promptText" readonly rows="6"></textarea><div class="actions"><button type="submit" class="primary">Close</button></div></form></dialog>
-<main id="board" aria-label="Kanban board"><p class="empty">Loading board</p></main>
+<section class="sheet" aria-label="Project board">
+  <main class="board-main" aria-label="Kanban board">
+    <header class="board-head"><h2 id="boardTitle">Board</h2><div id="filterChips"></div><span></span><button id="addCard" class="primary" type="button"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/plus.svg')"></span> Add card</button></header>
+    <p id="archivedNoteBoard" class="archived-note" hidden>Archived cards are off the board and out of search. Their files and history stay; open one to put it back.</p>
+    <div id="board"><p class="empty">Loading board</p></div>
+  </main>
+</section>
+<dialog id="searchDlg" aria-labelledby="searchLabel">
+  <form method="dialog">
+    <label id="searchLabel" class="sr-only" for="search">Search cards and commands</label>
+    <input id="search" type="search" placeholder="Search cards, #id, or a command" maxlength="100">
+    <div id="searchResults" role="listbox" aria-label="Search results"></div>
+    <p class="hint">↑ ↓ to move · Enter to open · Esc to close · Ctrl F again for the browser's find</p>
+  </form>
+</dialog>
 
 <dialog id="askDlg" aria-labelledby="askHeading">
   <form id="askForm" method="dialog">
@@ -330,46 +445,54 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
   </form>
 </dialog>
 
-<dialog id="dlg" aria-labelledby="dlgHeading">
-  <form id="form" method="dialog">
-    <h2 id="dlgHeading" class="sr-only"></h2>
-    <div id="dlgAgent" hidden></div>
-    <label class="f"><span id="dlgTitle">Title</span><input name="title" required maxlength="200" aria-label="Title"></label>
-    <div class="row">
-      <label class="f"><span>Column</span><select name="column"></select></label>
-      <label class="f"><span>Type</span><select name="type"></select></label>
-      <label class="f"><span>Task id</span><input name="taskId" maxlength="60" placeholder="P2.3"></label>
-      <label class="f"><span>Topic</span><input name="phase" maxlength="60"></label>
-      <label class="f"><span>Lane</span><input name="lane" maxlength="60"></label>
+<aside id="dlg" class="panel" aria-labelledby="dlgHeading" hidden>
+  <form id="form" method="dialog" class="panel-form">
+    <div class="panel-head">
+      <div class="panel-ref"><span id="dlgTitle"></span><button type="button" id="close" aria-label="Close card panel" title="Close"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/xmark.svg')"></span></button></div>
+      <h2 id="dlgHeading" class="sr-only"></h2>
+      <label><span class="sr-only">Title</span><textarea name="title" id="panelTitle" rows="2" required maxlength="200" aria-label="Card title"></textarea></label>
+      <div class="panel-tabs" role="group" aria-label="Card panel sections">
+        <button type="button" id="detailsTab" aria-pressed="true">Details</button>
+        <button type="button" id="historyTab" aria-pressed="false">History</button>
+      </div>
     </div>
+    <div class="panel-body" id="detailsPane">
+    <div id="dlgAgent" hidden></div>
+    <p class="archived-note" id="archivedNote" hidden>Archived. Off the board and out of search; history is kept.</p>
+    <div class="property-list">
+      <div class="property"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/circle-check.svg')"></span><span>Status</span><button type="button" class="property-value" data-property="column" aria-haspopup="listbox" aria-expanded="false"></button><select name="column" aria-label="Status" hidden></select></div>
+      <div class="property"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/shapes.svg')"></span><span>Type</span><button type="button" class="property-value" data-property="type" aria-haspopup="listbox" aria-expanded="false"></button><select name="type" aria-label="Type" hidden></select></div>
+      <div class="property"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/signal-bars.svg')"></span><span>Priority</span><button type="button" class="property-value" data-property="priority" aria-haspopup="listbox" aria-expanded="false"></button><select name="priority" aria-label="Priority" hidden><option value="none">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
+      <div class="property"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/tag.svg')"></span><span>Label</span><button type="button" class="property-value" data-property="label" aria-haspopup="listbox" aria-expanded="false"></button><input name="label" aria-label="Label" hidden maxlength="60"><span id="labelHint" class="hint" hidden></span></div>
+      <label class="property"><span class="ui-icon" aria-hidden="true" style="--icon-url:url('/icons/hashtag.svg')"></span><span>Task id</span><input name="taskId" maxlength="60" placeholder="None"></label>
+    </div>
+    <div class="checks" role="group" aria-label="Card flags"><button type="button" class="flag-toggle" data-flag="needsYou" aria-pressed="false">Needs you</button><button type="button" class="flag-toggle" data-flag="blocked" aria-pressed="false">Blocked</button><input type="checkbox" name="needsYou" hidden><input type="checkbox" name="blocked" hidden></div>
     <div class="f" id="optBox" hidden>
       <label class="f"><span>Options, one per line, optionally "Label :: reason" (leave empty for a free-text answer)</span><textarea name="options" rows="4"></textarea></label>
       <label class="f"><span>Recommended</span><select name="recommended"></select></label>
       <div class="checks"><label><input type="checkbox" name="multi"> Allow choosing several</label></div>
-    </div>
-    <div class="checks">
-      <label><input type="checkbox" name="needsYou"> Needs you</label>
-      <label><input type="checkbox" name="blocked"> Blocked</label>
     </div>
     <section class="log" id="linksBox" aria-labelledby="linksHead" hidden>
       <h3 id="linksHead">Linked cards</h3>
       <ul id="links"></ul>
     </section>
     <div class="f mdf" data-field="description">
-      <div class="mdhead"><label for="ta-description">Description (markdown, paste images here)</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="convert" title="Turn plain list items into tick boxes">Lists → subtasks</button><button type="button" class="edit" aria-label="Edit description">Edit</button></span></div>
-      <div class="mdview" aria-label="Description (markdown, paste images here) (rendered)"></div>
-      <textarea id="ta-description" name="description" rows="6"></textarea>
+      <div class="mdhead"><label for="ta-description">Description</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="convert" title="Turn plain list items into tick boxes">Lists → subtasks</button><button type="button" class="edit" aria-label="Edit description">Edit</button></span></div>
+      <div class="mdview" aria-label="Description (rendered)"></div>
+      <textarea id="ta-description" name="description" rows="6" placeholder="Markdown. Paste images here."></textarea>
     </div>
     <div class="f mdf" data-field="verifyNotes">
-      <div class="mdhead"><label for="ta-verifyNotes">Verify notes</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="edit" aria-label="Edit verifyNotes">Edit</button></span></div>
+      <div class="mdhead"><label for="ta-verifyNotes">Verify notes</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="edit" aria-label="Edit verify notes">Edit</button></span></div>
       <div class="mdview" aria-label="Verify notes (rendered)"></div>
       <textarea id="ta-verifyNotes" name="verifyNotes" rows="4"></textarea>
     </div>
     <div class="f mdf" data-field="howToVerify">
-      <div class="mdhead"><label for="ta-howToVerify">How to verify (markdown, "- [ ] step" lines become checkboxes)</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="edit" aria-label="Edit howToVerify">Edit</button></span></div>
-      <div class="mdview" aria-label="How to verify (markdown, "- [ ] step" lines become checkboxes) (rendered)"></div>
-      <textarea id="ta-howToVerify" name="howToVerify" rows="4"></textarea>
+      <div class="mdhead"><label for="ta-howToVerify">How to verify</label><span class="mdtools"><span class="prog" hidden><span class="bar"><i></i></span><span class="n"></span></span><button type="button" class="edit" aria-label="Edit how to verify">Edit</button></span></div>
+      <div class="mdview" aria-label="How to verify (rendered)"></div>
+      <textarea id="ta-howToVerify" name="howToVerify" rows="4" placeholder="- [ ] One check per line"></textarea>
     </div>
+    </div>
+    <div class="panel-body" id="historyPane" hidden>
     <section class="log" aria-label="History">
       <h3>History</h3>
       <p class="hint" id="stamps"></p>
@@ -379,13 +502,11 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
       <h3>Commits</h3>
       <ol id="commits"></ol>
     </section>
-    <p class="hint" id="formMsg" role="status"></p>
-    <div class="actions">
-      <div><button type="button" id="copyPrompt">Copy prompt</button><button type="button" class="danger" id="del">Delete card</button></div>
-      <div><button type="button" id="close">Close</button><button type="submit" class="primary">Save card</button></div>
     </div>
+    <p class="hint" id="formMsg" role="status"></p>
+    <div class="panel-footer"><button type="button" id="copyPrompt">Copy prompt</button><span></span><button type="button" id="archiveCard">Archive</button></div>
   </form>
-</dialog>
+</aside>
 
 <script type="module">
 import { countTasks, listToTasks, renderMarkdown, toggleTask } from "/markdown.js";
@@ -396,10 +517,21 @@ const visibleColumn = (col) => col === "inbox" || col === "planned" ? "backlog" 
 const optLabel = (o) => o.split(" :: ")[0].trim();
 const optReason = (o) => o.split(" :: ").slice(1).join(" :: ").trim();
 const typeList = ["bug", "feature", "task", "decision"];
+const priorities = ["none", "low", "medium", "high", "urgent"];
+const statusLabel = (value) => /^(backlog|inbox|plan|planned|todo|to-do|in[- ]progress|verify|done|later|someday)$/i.test(value.trim());
+const labelHint = 'label is the feature or area the card belongs to (e.g. "J1979", "OTA"), not a status like "Backlog"; leave it empty for work that fits no label';
 const $ = (s) => document.querySelector(s);
 const h = (tag, props = {}, ...kids) => {
   const el = Object.assign(document.createElement(tag), props);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("aria") && key.length > 4) el.setAttribute(key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), String(value));
+  }
   el.append(...kids.filter((k) => k !== null && k !== false));
+  return el;
+};
+const keyedButton = (key, props, ...kids) => {
+  const el = h("button", props, ...kids);
+  el.dataset.key = key;
   return el;
 };
 const store = {
@@ -411,29 +543,38 @@ let cards = [];
 let covers = new Map(); // target id -> cards it covers (merged into it); those cards leave the columns
 const needs = (c) => c.needsYou || c.proposals.length > 0;
 let columns = Object.keys(labels);
-let topicF = store.get("board.phase"); // "" all, NONE cards without a topic
+let labelF = store.get("board.label") || store.get("board.phase"); // "" all, NONE cards without a label
 const NONE = "\u0000none";
 let typeF = store.get("board.type") || "";
 let addType = ["bug", "feature", "task", "decision"].includes(store.get("board.addType")) ? store.get("board.addType") : "task";
-let needsOnly = false;
-const sortNames = { "": "Manual", new: "Newest", old: "Oldest" };
+let needsOnly = false, agentsOnly = false, archivedOnly = false;
+const sortNames = { "": "Manual", priority: "Priority", new: "Newest", old: "Oldest" };
 const sortOf = (col) => {
   const v = store.get(`board.sort.${legacyColumn(col)}`);
   return v in sortNames ? v : "";
 };
 const sorted = (list, col) => {
   const m = sortOf(col);
-  return m ? [...list].sort((a, b) => (m === "new" ? -1 : 1) * (Date.parse(a.created || 0) - Date.parse(b.created || 0) || a.id - b.id)) : list;
+  return m === "priority" ? [...list].sort((a, b) => priorities.indexOf(b.priority) - priorities.indexOf(a.priority) || a.order - b.order || a.id - b.id)
+    : m ? [...list].sort((a, b) => (m === "new" ? -1 : 1) * (Date.parse(a.created || 0) - Date.parse(b.created || 0) || a.id - b.id)) : list;
 };
 let q = "";
-const matches = (c) => (!topicF || (topicF === NONE ? !c.phase : c.phase === topicF)) && (!typeF || c.type === typeF) && (!needsOnly || needs(c)) && (!q || `${c.title} ${c.taskId} ${c.description}`.toLowerCase().includes(q));
+// "320" or "#320" finds card 320 (or the card it was merged into) whatever the filters.
+const hasId = (c, n) => c.id === n || !!covers.get(c.id)?.some((x) => x.id === n);
+const matches = (c) => (archivedOnly ? c.archived : !c.archived) && (!labelF || (labelF === NONE ? !c.label : c.label === labelF)) && (!typeF || c.type === typeF) && (!needsOnly || needs(c)) && (!agentsOnly || agentLive(c)) && (!q || (/^#?\d+$/.test(q) ? hasId(c, +q.replace("#", "")) : `${c.title} ${c.taskId} ${c.label} ${c.description}`.toLowerCase().includes(q)));
 const columnCards = (col) => {
   const mine = cards.filter((c) => !c.coveredBy && visibleColumn(c.column) === col);
   if (col === "backlog") mine.sort((a, b) => a.order - b.order || (a.column === b.column ? 0 : a.column === "inbox" ? -1 : 1) || a.id - b.id);
   return mine;
 };
 let loaded = false;
+let loadSequence = 0, panelGeneration = 0;
 let openId = null, openerId = null;
+const editingFields = new Set();
+const fieldRevisions = new Map();
+let titleRevision = 0;
+const bumpFieldRevision = (key) => fieldRevisions.set(key, (fieldRevisions.get(key) ?? 0) + 1);
+  let titleDraft = false, panelTab = "details";
 const drafts = {};
 let composing = null;
 
@@ -448,6 +589,20 @@ const api = async (path, method = "GET", body) => {
   return data;
 };
 const banner = (msg) => { $("#banner").hidden = !msg; $("#banner").textContent = msg || ""; };
+async function updateField(id, patch) {
+  const generation = panelGeneration;
+  try {
+    await api(`/api/cards/${id}`, "PUT", patch);
+    if (openId !== id || generation !== panelGeneration) return false;
+    await load();
+    if (openId === id && generation === panelGeneration) $("#formMsg").textContent = "Saved";
+    return true;
+  } catch (error) {
+    if (openId === id && generation === panelGeneration) $("#formMsg").textContent = `Not saved: ${error.message}`;
+    else banner(error.message);
+    return false;
+  }
+}
 
 /* open questions: tab title count and optional desktop notification */
 let boardName = "Board", seenQ = null;
@@ -474,16 +629,24 @@ $("#notify").onclick = async () => {
 syncNotifyBtn();
 
 async function load() {
+  const sequence = ++loadSequence;
   try {
-    cards = await api("/api/cards");
+    const nextCards = await api("/api/cards");
+    if (sequence !== loadSequence) return;
+    cards = nextCards;
+    labelOrder = [...new Set([...cards].sort((a, b) => a.id - b.id).map((c) => c.label).filter(Boolean))];
     covers = new Map();
     for (const c of cards) if (c.coveredBy) covers.set(c.coveredBy, [...(covers.get(c.coveredBy) ?? []), c]);
     loaded = true;
     banner("");
     syncQuestions();
-    if (openId !== null) { renderLog(); renderAgent(); renderLinks(); }
+    if (openId !== null) { renderLog(); renderAgent(); renderLinks(); syncPanel(); }
     const open = ask.open && cards.find((c) => c.id === askId);
     if (open && open.updated !== askUpdated && !askDirty) openAsk(open, false);
+    if (openId === null) {
+      const cardHash = /^#card-(\d+)$/.exec(location.hash);
+      if (cardHash && cards.some((c) => c.id === Number(cardHash[1]))) openCard(Number(cardHash[1]), true);
+    }
   } catch (e) {
     banner(`Could not load cards: ${e.message}. Retrying when the server is back.`);
   }
@@ -491,24 +654,23 @@ async function load() {
 }
 
 let dragging = false, renderPending = false;
-let topicKey = "";
 // Per-column view model: only what a card face shows, so unrelated changes (history, description) leave the DOM alone.
 const colKey = (col) => {
   const mine = columnCards(col);
-  const shown = mine.filter(matches).map((c) => [c.id, c.type, c.taskId, c.phase, c.lane, c.title, c.needsYou, c.blocked, c.agent, agentLive(c), c.agent && age(c.agentAt), c.tasksDone, c.tasksTotal, c.commitCount, c.updated, age(c.updated), covers.get(c.id)?.length ?? 0, c.proposals.length]);
-  return JSON.stringify([shown, mine.length, composing === col, sortOf(col), !!topicF]);
+  const shown = mine.filter(matches).map((c) => [c.id, c.type, c.taskId, c.label, labelColor(c.label), c.priority, c.title, c.needsYou, c.blocked, c.agent, agentLive(c), c.agent && age(c.agentAt), c.tasksDone, c.tasksTotal, c.commitCount, c.updated, age(c.updated), covers.get(c.id)?.length ?? 0, c.proposals.length]);
+  return JSON.stringify([shown, mine.length, composing === col, sortOf(col), !!labelF, archivedOnly]);
 };
 const focusCard = (id, act) => {
   const c = $(`.card[data-id="${id}"]`);
   (c?.querySelector(`[data-act="${act}"]`) ?? c)?.focus();
 };
 
-/* topic strip: progress per topic and the topic filter. Active topics first, finished ones last. */
-function topicStats() {
+/* Label rows follow recent activity, with finished labels last. */
+function labelStats() {
   const by = new Map();
   for (const c of cards) {
-    if (c.coveredBy) continue;
-    const k = c.phase || NONE;
+    if (c.coveredBy || c.archived) continue;
+    const k = c.label || NONE;
     const t = by.get(k) ?? by.set(k, { key: k, total: 0, n: {}, last: "" }).get(k);
     const col = visibleColumn(c.column);
     t.total++;
@@ -518,39 +680,61 @@ function topicStats() {
   const open = (t) => t.total - (t.n.done ?? 0);
   return [...by.values()].sort((a, b) => (!open(a) - !open(b)) || (a.key === NONE) - (b.key === NONE) || b.last.localeCompare(a.last) || a.key.localeCompare(b.key));
 }
-const topicName = (k) => (k === NONE ? "No topic" : k);
-function topicBtn(key, name, t) {
-  const done = t.n.done ?? 0, ver = t.n.verify ?? 0;
-  const parts = Object.keys(labels).filter((c) => t.n[c]).map((c) => `${t.n[c]} ${labels[c].toLowerCase()}`).join(", ");
-  const b = h("button", { type: "button", className: `topic${done === t.total ? " finished" : ""}`, title: parts, ariaLabel: `${name}: ${done} of ${t.total} done${parts ? `; ${parts}` : ""}` },
-    h("span", { className: "tline", ariaHidden: "true" }, h("span", { className: "tname", textContent: name }), h("span", { className: "tnum", textContent: `${done}/${t.total}` })),
-    h("span", { className: "tbar", ariaHidden: "true" }, h("i", { className: "d", style: `width:${(100 * done) / (t.total || 1)}%` }), h("i", { className: "v", style: `width:${(100 * ver) / (t.total || 1)}%` })));
-  b.dataset.topic = key;
-  b.setAttribute("aria-pressed", String(topicF === key));
-  return b;
+const labelName = (k) => (k === NONE ? "No label" : k);
+const labelColors = ["#2563eb", "#0d9488", "#c2410c", "#7c3aed", "#be123c", "#4d7c0f", "#0369a1", "#a16207"];
+let labelOrder = []; // oldest card first, so a new label never recolors the others
+const labelColor = (s) => labelOrder.includes(s) ? labelColors[labelOrder.indexOf(s) % labelColors.length] : "#94a3b8";
+const isDark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+function toggleTheme() {
+  const next = isDark() ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  store.set("board.theme", next);
 }
-function renderTopics() {
-  const nav = $("#topics");
-  const stats = topicStats();
-  if (topicF && !stats.some((t) => t.key === topicF)) stats.push({ key: topicF, total: 0, n: {}, last: "" });
-  const key = JSON.stringify([topicF, stats.map((t) => [t.key, t.total, t.n])]);
-  if (key === topicKey) return;
-  topicKey = key;
-  const all = { total: stats.reduce((s, t) => s + t.total, 0), n: {} };
-  for (const t of stats) for (const [c, v] of Object.entries(t.n)) all.n[c] = (all.n[c] ?? 0) + v;
-  const had = nav.contains(document.activeElement) ? document.activeElement.dataset.topic : null;
-  nav.replaceChildren(topicBtn("", "All topics", all), ...stats.map((t) => topicBtn(t.key, topicName(t.key), t)));
-  nav.hidden = stats.length < 2 && !topicF;
-  if (had != null) nav.querySelector(`[data-topic="${CSS.escape(had)}"]`)?.focus();
+function renderSidebar() {
+  const activeSide = document.activeElement?.closest?.("#views button, #typeFilters button, #labelFilters button");
+  const focusKey = activeSide?.dataset.key;
+  const live = cards.filter((c) => !c.archived && !c.coveredBy);
+  const open = live.filter((c) => c.column !== "done");
+  $("#summary").textContent = `${open.length} open · ${live.filter(needs).length} need you`;
+  const views = [
+    ["All cards", open.length, !needsOnly && !agentsOnly && !archivedOnly, () => { needsOnly = agentsOnly = archivedOnly = false; }],
+    ["Needs you", live.filter(needs).length, needsOnly, () => { needsOnly = !needsOnly; agentsOnly = archivedOnly = false; }],
+    ["Agents working", live.filter(agentLive).length, agentsOnly, () => { agentsOnly = !agentsOnly; needsOnly = archivedOnly = false; }],
+    ["Archived", cards.filter((c) => c.archived && !c.coveredBy).length, archivedOnly, () => { archivedOnly = !archivedOnly; needsOnly = agentsOnly = false; }],
+  ];
+  const viewIcons = { "All cards":"circle-check", "Needs you":"bell", "Agents working":"signal-bars", Archived:"box-archive" };
+  $("#views").replaceChildren(...views.map(([name, count, pressed, run]) => keyedButton(`view-${name}`, { type:"button", className:"side-item", ariaPressed:String(pressed), onclick:() => { run(); render(); } },
+    icon(viewIcons[name]), h("span", { className:"side-name", textContent:name }), h("span", { className:"side-count", textContent:count }))));
+  const typeNames = { bug:"Bugs", feature:"Features", task:"Tasks", decision:"Decisions" };
+  $("#typeFilters").replaceChildren(...typeList.map((type) => keyedButton(`type-${type}`, { type:"button", className:"side-item", ariaPressed:String(typeF === type), onclick:() => { typeF = typeF === type ? "" : type; store.set("board.type", typeF); render(); } },
+    h("span", { className:"type-dot", style:`background:var(--t-${type})` }), h("span", { className:"side-name", textContent:typeNames[type] }), h("span", { className:"side-count", textContent:String(open.filter((c) => c.type === type).length) }))));
+  const stats = labelStats();
+  if (!stats.some((t) => t.key === NONE)) stats.push({ key:NONE, total:0, n:{}, last:"" });
+  $("#labelFilters").replaceChildren(...stats.map((t) => {
+    const key = t.key, done = t.n.done ?? 0, verify = t.n.verify ?? 0, selected = labelF === key;
+    const pctDone = t.total ? 100 * done / t.total : 0, pctVerify = t.total ? 100 * verify / t.total : 0;
+    return keyedButton(`label-${encodeURIComponent(key)}`, { type:"button", className:"side-item label-item", ariaPressed:String(selected), onclick:() => { labelF = selected ? "" : key; store.set("board.label", labelF); render(); } },
+      h("span", { className:"label-line" }, h("i", { className:"label-dot", style:`background:${labelColor(labelName(key))}` }), h("span", { className:"side-name", textContent:labelName(key), style:`font-weight:${done === t.total ? 400 : 600}` }), h("span", { className:"side-count", textContent:`${done}/${t.total}` })),
+      h("span", { className:"label-meter", ariaHidden:"true" }, h("i", { style:`width:${pctDone}%;background:var(--done-bar)` }), h("i", { style:`width:${pctVerify}%;background:var(--verify-bar)` })));
+  }));
+  const filters = [
+    labelF && { text:labelName(labelF), clear:() => { labelF = ""; store.set("board.label", ""); } },
+    typeF && { text:typeNames[typeF], clear:() => { typeF = ""; store.set("board.type", ""); } },
+    needsOnly && { text:"Needs you", clear:() => { needsOnly = false; } },
+    agentsOnly && { text:"Agents working", clear:() => { agentsOnly = false; } },
+    q && { text:`Search: ${q}`, clear:() => { q = ""; } },
+  ].filter(Boolean);
+  $("#filterChips").replaceChildren(...(filters.length ? [h("button", { type:"button", ariaLabel:`Clear filters: ${filters.map(({ text }) => text).join(", ")}`, onclick:() => { for (const filter of filters) filter.clear(); render(); } }, ...[h("span", { textContent:filters.map(({ text }) => text).join(" · ") }), icon("xmark")])] : []));
+  $("#boardTitle").textContent = archivedOnly ? "Archived" : "Board";
+  $("#archivedNoteBoard").hidden = !archivedOnly;
+  $("#addCard").hidden = archivedOnly;
+  $("#themeToggle").setAttribute("aria-pressed", String(isDark()));
+  if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
 
 function render() {
   if (dragging) { renderPending = true; return; }
-  renderTopics();
-  $("#type").value = typeF;
-  $("#needs").setAttribute("aria-pressed", String(needsOnly));
-  const n = (f) => cards.filter(f).length;
-  $("#summary").textContent = [`${cards.length} cards`, n(needs) && `${n(needs)} need you`, n((c) => c.blocked) && `${n((c) => c.blocked)} blocked`].filter(Boolean).join(" · ");
+  renderSidebar();
 
   const board = $("#board");
   if (!loaded) { board.replaceChildren(h("p", { className: "empty", textContent: "Loading board" })); return; }
@@ -570,16 +754,18 @@ function render() {
   els.forEach((el, i) => { const cur = board.children[i]; if (cur !== el) board.insertBefore(el, cur ?? null); });
   while (board.children.length > els.length) board.lastElementChild.remove();
   for (const el of els) if (el._scroll) { el.querySelector(".list").scrollTop = el._scroll; el._scroll = 0; }
+  if (archivedOnly) board.classList.add("archived"); else board.classList.remove("archived");
 
-  if (pop.matches(":popover-open") && !$(`.card[data-id="${movingId}"]`)) pop.hidePopover();
+  if (pop.matches(":popover-open") && (archivedOnly || !$(`.card[data-id="${movingId}"]`))) pop.hidePopover();
   if (focus && !board.contains(document.activeElement)) {
     if (focus.composer) { const t = $(".composer textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
     else focusCard(focus.id, focus.act);
   }
 }
 
-const plusIcon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M8 3v10M3 8h10"/>'; return s; };
-const closeIcon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M4 4l8 8M12 4l-8 8"/>'; return s; };
+const icon = (name) => { const s = h("span", { className:"ui-icon", ariaHidden:"true" }); s.style.setProperty("--icon-url", `url('/icons/${name}.svg')`); return s; };
+const plusIcon = () => icon("plus");
+const closeIcon = () => icon("xmark");
 
 function composerEl(col) {
   const input = h("textarea", { placeholder: "Enter a title", maxLength: 200, rows: 2, ariaLabel: `Title of the new card in ${labels[col]}` });
@@ -597,10 +783,11 @@ function composerEl(col) {
     const title = input.value.replace(/\s+/g, " ").trim();
     if (!title) { input.focus(); return; }
     try {
-      await api("/api/cards", "POST", { title, column: legacyColumn(col), type: addType, ...(topicF && topicF !== NONE && { phase: topicF }) });
-      input.value = drafts[col] = "";
+      await api("/api/cards", "POST", { title, column: legacyColumn(col), type: addType, ...(labelF && labelF !== NONE && { label: labelF }) });
+      const currentComposer = composing === col && $(".composer textarea") === input;
+      if (currentComposer && drafts[col] === input.value) input.value = drafts[col] = "";
       await load();
-      $(".composer textarea")?.focus();
+      if (currentComposer && composing === col) $(".composer textarea")?.focus();
     } catch (err) { banner(err.message); }
   };
   input.onkeydown = (e) => {
@@ -612,7 +799,7 @@ function composerEl(col) {
 
 function sortBtn(col) {
   const m = sortOf(col);
-  return h("button", { type: "button", className: "sort", textContent: sortNames[m], title: "Sort by date added", ariaLabel: `Sort ${labels[col]}: ${sortNames[m]}`, onclick: () => {
+  return h("button", { type: "button", className: "sort", textContent: sortNames[m], title: "Cycle sort order", ariaLabel: `Sort ${labels[col]}: ${sortNames[m]}`, onclick: () => {
     const keys = Object.keys(sortNames);
     store.set(`board.sort.${legacyColumn(col)}`, keys[(keys.indexOf(m) + 1) % keys.length]);
     render();
@@ -625,10 +812,10 @@ function columnEl(col) {
   const shown = sorted(mine.filter(matches), col);
   const list = h("div", { className: "list" }, ...shown.map(cardEl));
   if (!shown.length) list.append(h("p", { className: "empty", textContent: mine.length ? "No matching cards" : "Nothing here" }));
-  const add = composing === col ? composerEl(col) : h("button", { type: "button", className: "add-open", onclick: () => { composing = col; render(); $(".composer textarea")?.focus(); } }, plusIcon(), "Add a card");
+  const add = archivedOnly ? null : composing === col ? composerEl(col) : h("button", { type: "button", className: "add-open", onclick: () => { composing = col; render(); $(".composer textarea")?.focus(); } }, plusIcon(), "Add a card");
   const el = h("section", { className: "column" }, h("h2", {}, labels[col], h("span", { className: "count", textContent: String(shown.length) }), sortBtn(col)), list, add);
   el.dataset.col = col;
-  wireDrop(el, list, col);
+  if (!archivedOnly) wireDrop(el, list, col);
   return el;
 }
 
@@ -642,12 +829,12 @@ const age = (iso) => {
 
 let agentLiveMs = 300000;
 const agentLive = (c) => c.column === "in-progress" && !!c.agent && Date.now() - Date.parse(c.agentAt) < agentLiveMs;
-function agentChip(c) {
+function agentChip(c, full = false) {
   if (!c.agent || c.column !== "in-progress") return null;
   const live = agentLive(c);
   const ago = c.agentAt ? age(c.agentAt) : "";
   return h("span", { className: `agent${live ? " live" : ""}`, title: `Session ${c.agent}${c.agentAt ? `, last heartbeat ${when(c.agentAt)}` : ""}` },
-    h("span", { className: "dot", ariaHidden: "true" }), h("span", { textContent: live ? "Claude working" : `Claude idle ${ago}`.trim() }));
+    h("span", { className: "dot", ariaHidden: "true" }), h("span", { textContent: live ? `${c.agent}${full ? " is working on this" : ""}` : `${c.agent} idle ${ago}`.trim() }));
 }
 
 let toastT;
@@ -669,20 +856,48 @@ async function copyPrompt(c) {
     $("#promptText").select();
   }
 }
-const copyIcon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<rect x="5" y="5" width="8" height="8" rx="1.5"/><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5"/>'; return s; };
+const copyIcon = () => icon("copy");
 
-const moveIcon = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M2.5 8h8M7.5 4.5 11 8l-3.5 3.5M13.5 3.5v9"/>'; return s; };
+const moveIcon = () => icon("arrow-right-to-bracket");
 
 function cardEl(c) {
-  const showPhase = c.phase && !topicF;
+  const showLabel = c.label && !labelF;
   const ref = [`#${c.id}`, c.taskId].filter(Boolean).join(" · ");
   const tags = h("div", { className: "tags" }, h("span", { className: `pill ${typeList.includes(c.type) ? c.type : "task"}`, textContent: c.type }),
-    h("span", { className: "ref", textContent: ref }), showPhase && h("span", { className: "chip", textContent: c.phase }), c.lane && h("span", { className: "chip", textContent: c.lane }),
-    agentChip(c), c.needsYou && h("span", { className: "flag need", textContent: "Needs you" }),
+    showLabel && h("span", { className: "chip", style:"display:flex;align-items:center;gap:5px" }, h("i", { className:"label-dot", style:`width:7px;height:7px;background:${labelColor(c.label)}` }), c.label),
+    c.needsYou && h("span", { className: "flag need", textContent: "Needs you" }),
     c.proposals.length > 0 && h("span", { className: "flag need", textContent: c.proposals.length === 1 ? "Merge proposed" : `${c.proposals.length} merges proposed` }),
     covers.has(c.id) && h("span", { className: "chip", textContent: `covers ${covers.get(c.id).length}`, title: `Covers ${covers.get(c.id).map((x) => `#${x.id}`).join(", ")}` }), c.blocked && h("span", { className: "flag block", textContent: "Blocked" }),
     c.tasksTotal > 0 && h("span", { className: `tasks-n${c.tasksDone === c.tasksTotal ? " full" : ""}`, textContent: `${c.tasksDone}/${c.tasksTotal}`, title: `${c.tasksDone} of ${c.tasksTotal} subtasks done` }),
     c.commitCount > 0 && h("span", { className: "commits-n", textContent: `${c.commitCount} ${c.commitCount === 1 ? "commit" : "commits"}` }));
+  const priorityIndex = Math.max(0, priorities.indexOf(c.priority || "none"));
+  const priorityButton = h("button", { type:"button", className:"priority", ariaLabel:`Priority ${c.priority || "none"}; change priority for card ${c.id}`, ariaExpanded:"false", title:`Priority: ${c.priority || "none"}` });
+  if (priorityIndex === 4) priorityButton.append(h("span", { className:"urgent-mark", textContent:"!", style:c.column === "done" ? "background:#64748b" : "" }));
+  else priorityButton.append(h("span", { className:"priority-bars", ariaHidden:"true" }, ...[1, 2, 3].map((n) => h("i", { className:n <= priorityIndex ? "on" : "" }))));
+  priorityButton.onclick = (e) => {
+    e.stopPropagation();
+    const old = el.querySelector(".priority-pop");
+    if (old?.matches(":popover-open")) { old.hidePopover(); old.remove(); priorityButton.setAttribute("aria-expanded", "false"); return; }
+    old?.remove();
+    if (archivedOnly) return;
+    const menu = h("div", { className:"priority-pop", popover:"auto", role:"group", ariaLabel:`Priority for card ${c.id}` },
+      ...priorities.map((p) => h("button", { type:"button", ariaPressed:String(p === c.priority), onclick:async (event) => {
+        event.stopPropagation();
+        menu.hidePopover();
+        menu.remove();
+        priorityButton.setAttribute("aria-expanded", "false");
+        await updateField(c.id, { priority:p });
+      } }, h("span", { textContent:p[0].toUpperCase() + p.slice(1) }), p === c.priority && h("span", { className:"cur", textContent:"Current" }))));
+    priorityButton.setAttribute("aria-expanded", "true");
+    el.append(menu);
+    const r = priorityButton.getBoundingClientRect();
+    menu.showPopover();
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8))}px`;
+    menu.addEventListener("toggle", (event) => {
+      if (event.newState === "closed") priorityButton.setAttribute("aria-expanded", "false");
+    });
+  };
   const open = h("button", { type: "button", className: "card-open", textContent: c.title, ariaLabel: `Open card ${c.id}: ${c.title}` });
   open.dataset.act = "open";
   const acts = h("div", { className: "card-acts" });
@@ -692,15 +907,17 @@ function cardEl(c) {
     b.dataset.act = "copy";
     acts.append(b);
   }
-  const mv = h("button", { type: "button", className: "card-act", title: "Move to another column", ariaLabel: `Move card ${c.id}` }, moveIcon());
-  mv.onclick = () => openMove(c, mv);
-  mv.dataset.act = "move";
-  acts.append(mv);
-  const meta = h("div", { className: "meta" }, tags, h("div", { className: "meta-end" }, c.updated && h("span", { className: "age", textContent: age(c.updated), title: `Updated ${when(c.updated)}` }), acts));
-  const el = h("article", { className: "card", draggable: true }, open, meta);
+  if (!archivedOnly) {
+    const mv = h("button", { type: "button", className: "card-act", title: "Move to another column", ariaLabel: `Move card ${c.id}` }, moveIcon());
+    mv.onclick = () => openMove(c, mv);
+    mv.dataset.act = "move";
+    acts.append(mv);
+  }
+  const meta = h("div", { className: "meta" }, !archivedOnly && priorityButton, h("span", { className:"ref", textContent:ref }), h("div", { className: "meta-end" }, (c.agent && c.column === "in-progress" ? agentChip(c) : null) ?? (c.updated && h("span", { className: "age", textContent: age(c.updated), title: `Updated ${when(c.updated)}` })), acts));
+  const el = h("article", { className: `card${c.column === "done" ? " done" : ""}${openId === c.id ? " selected" : ""}`, draggable: !archivedOnly }, meta, open, tags);
   el.dataset.id = c.id;
   el.onclick = (e) => { if (!e.target.closest("button:not(.card-open)")) openCard(c.id); };
-  el.ondragstart = (e) => { e.dataTransfer.setData("text/plain", String(c.id)); e.dataTransfer.effectAllowed = "move"; el.classList.add("dragging"); dragging = true; };
+  el.ondragstart = (e) => { if (archivedOnly) { e.preventDefault(); return; } e.dataTransfer.setData("text/plain", String(c.id)); e.dataTransfer.effectAllowed = "move"; el.classList.add("dragging"); dragging = true; };
   el.ondragend = () => { el.classList.remove("dragging"); clearDrop(); dragging = false; if (renderPending) { renderPending = false; render(); } };
   return el;
 }
@@ -708,6 +925,7 @@ function cardEl(c) {
 const pop = $("#movePop");
 let movingId = null;
 function openMove(c, btn) {
+  if (archivedOnly || c.archived) return;
   movingId = c.id;
   $("#movePopTitle").textContent = `Move #${c.id} to`;
   $("#moveList").replaceChildren(...columns.map((col) => {
@@ -732,6 +950,13 @@ async function moveTo(id, col) {
   focusCard(id, "move");
 }
 document.addEventListener("scroll", () => { if (pop.matches(":popover-open")) pop.hidePopover(); }, { capture: true, passive: true });
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.(".priority-pop, .priority")) return;
+  document.querySelectorAll(".priority-pop").forEach((menu) => {
+    menu.closest(".card")?.querySelector(".priority")?.setAttribute("aria-expanded", "false");
+    menu.remove();
+  });
+});
 
 const line = h("div", { className: "drop-line" });
 const clearDrop = () => { line.remove(); document.querySelectorAll(".over").forEach((e) => e.classList.remove("over")); };
@@ -768,53 +993,214 @@ function wireDrop(colEl, list, col) {
 }
 
 /* detail dialog */
-const dlg = $("#dlg"), form = $("#form");
+const dlg = $("#dlg"), form = $("#form"), titleInput = form.elements.namedItem("title");
 form.column.replaceChildren(...Object.entries(labels).map(([v, t]) => h("option", { value: v, textContent: t })));
 form.type.replaceChildren(...typeList.map((v) => h("option", { value: v, textContent: v })));
+const propertyNames = { backlog:"Plan", todo:"Todo", "in-progress":"In progress", verify:"Verify", done:"Done", none:"None", low:"Low", medium:"Medium", high:"High", urgent:"Urgent", bug:"Bug", feature:"Feature", task:"Task", decision:"Decision" };
+function closePropertyPicker(button, pop) {
+  if (pop.matches(":popover-open")) pop.hidePopover();
+  pop.remove();
+  button.setAttribute("aria-expanded", "false");
+}
+function openPropertyPicker(button) {
+  const key = button.dataset.property;
+  const field = form[key];
+  const old = button.parentElement.querySelector(".property-pop");
+  if (old?.matches(":popover-open")) { closePropertyPicker(button, old); return; }
+  old?.remove();
+  const id = openId;
+  if (id === null) return;
+  const c = cards.find((card) => card.id === id);
+  if (!c || (c.archived && ["column", "priority"].includes(key))) return;
+  const current = key === "column" ? visibleColumn(c.column) : key === "label" ? (c.label || "") : c[key];
+  const options = key === "column" ? Object.keys(labels)
+    : key === "type" ? typeList
+      : key === "priority" ? priorities
+        : [...new Set(cards.filter((card) => card.label).map((card) => card.label))];
+  const pop = h("div", { className:"property-pop", popover:"auto", role:key === "label" ? "group" : "listbox", ariaLabel:`${key} for card ${id}` });
+  if (key === "label") {
+    const hint = h("p", { className:"label-hint", hidden:true, textContent:labelHint });
+    const input = h("input", { type:"text", maxlength:60, ariaLabel:"New label", placeholder:"Type a label" });
+    const save = h("button", { type:"button", textContent:"Save label" });
+    const commit = async (value) => {
+      const clean = value.trim();
+      if (statusLabel(clean)) {
+        hint.hidden = false;
+        input.focus();
+        return;
+      }
+      closePropertyPicker(button, pop);
+      field.value = clean;
+      button.textContent = clean || "No label";
+      await updateField(id, { label:clean });
+    };
+    for (const value of ["", ...options]) {
+      const item = h("button", { type:"button", role:"option", ariaPressed:String(value === current), textContent:value || "No label", onclick:() => void commit(value) });
+      pop.append(item);
+    }
+    save.onclick = () => void commit(input.value);
+    input.addEventListener("input", () => { hint.hidden = true; });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); void commit(input.value); }
+    });
+    pop.append(input, hint, save);
+  } else {
+    for (const value of options) {
+      const item = h("button", { type:"button", role:"option", ariaPressed:String(value === current), disabled:key === "column" && value === current, textContent:propertyNames[value] ?? value, onclick:async () => {
+        closePropertyPicker(button, pop);
+        if (key === "column") {
+          try {
+            await api(`/api/cards/${id}/move`, "POST", { column:c.column === "planned" && value === "backlog" ? "planned" : legacyColumn(value), before:null });
+            if (openId === id) await load();
+          } catch (error) { if (openId === id) $("#formMsg").textContent = `Not saved: ${error.message}`; else banner(error.message); }
+        } else {
+          field.value = value;
+          button.textContent = propertyNames[value] ?? value;
+          await updateField(id, { [key]:value });
+        }
+      } });
+      pop.append(item);
+    }
+  }
+  button.parentElement.append(pop);
+  button.setAttribute("aria-expanded", "true");
+  pop.showPopover();
+  const rect = button.getBoundingClientRect();
+  pop.style.left = `${Math.max(8, Math.min(rect.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8))}px`;
+  pop.style.top = `${Math.max(8, Math.min(rect.bottom + 4, innerHeight - pop.offsetHeight - 8))}px`;
+  pop.addEventListener("toggle", (event) => {
+    if (event.newState === "closed") button.setAttribute("aria-expanded", "false");
+  });
+  pop.querySelector("button:not(:disabled)")?.focus();
+}
+document.querySelectorAll(".property-value").forEach((button) => {
+  button.onclick = () => openPropertyPicker(button);
+});
 
 function openCard(id, edit = false) {
   const c = cards.find((x) => x.id === id);
   if (!c) return;
-  if (c.type === "decision" && !edit) return openAsk(c);
+  if (openId !== null && openId !== id && titleDraft) void saveTitle();
+  if (c.type === "decision" && !c.archived && !edit) { closePanel(); return openAsk(c); }
+  const generation = ++panelGeneration;
   openId = id;
   openerId = id;
+  titleDraft = false;
+  editingFields.clear();
   $("#copyPrompt").textContent = c.column === "verify" ? "Copy verification prompt" : "Copy prompt";
-  $("#dlgTitle").textContent = `Card #${id}`;
+  $("#dlgTitle").textContent = `${boardName} › #${id}${c.taskId ? ` · ${c.taskId}` : ""}`;
   $("#dlgHeading").textContent = `Card #${id}: ${c.title}`;
-  for (const k of ["title", "column", "type", "taskId", "phase", "lane", "description", "verifyNotes", "howToVerify"]) form[k].value = k === "column" ? visibleColumn(c[k]) : c[k];
+  titleInput.value = c.title;
+  for (const k of ["column", "type", "taskId", "label", "priority", "description", "verifyNotes", "howToVerify"]) form[k].value = k === "column" ? visibleColumn(c[k]) : c[k] ?? (k === "priority" ? "none" : "");
+  for (const button of document.querySelectorAll(".property-value")) {
+    const key = button.dataset.property;
+    const value = key === "column" ? form.column.value : key === "label" ? form.label.value : form[key].value;
+    button.textContent = key === "label" ? (value || "No label") : propertyNames[value] ?? value;
+    button.disabled = c.archived && ["column", "priority"].includes(key);
+  }
   form.needsYou.checked = c.needsYou;
   form.blocked.checked = c.blocked;
+  for (const key of ["needsYou", "blocked"]) document.querySelector(`[data-flag="${key}"]`).setAttribute("aria-pressed", String(c[key]));
+  form.column.disabled = c.archived;
+  form.priority.disabled = c.archived;
+  $("#archiveCard").textContent = c.archived ? "Unarchive" : "Archive";
   form.options.value = c.options.join("\n");
   fillRecommended(c.recommended);
   form.multi.checked = c.multi;
   $("#optBox").hidden = c.type !== "decision";
   $("#formMsg").textContent = "";
-  for (const k of fieldKeys) setMode(k, !c[k].trim());
+  $("#archivedNote").hidden = !c.archived;
+  for (const k of fieldKeys) setMode(k, false);
   renderLog();
   renderAgent();
   renderLinks();
   $("#commitsBox").hidden = true;
-  api(`/api/cards/${id}`).then((d) => { if (openId === id) renderCommits(d.commits); }).catch(() => {});
-  dlg.showModal();
-  form.title.focus();
+  api(`/api/cards/${id}`).then((d) => { if (openId === id && generation === panelGeneration) renderCommits(d.commits); }).catch(() => {});
+  dlg.hidden = false;
+  document.querySelectorAll(".card.selected").forEach((el) => el.classList.remove("selected"));
+  $(`.card[data-id="${id}"]`)?.classList.add("selected");
+  panelTab = "details";
+  showPanelTab();
+  if (location.hash !== `#card-${id}`) history.replaceState(null, "", `#card-${id}`);
+  if (innerWidth <= 860) dlg.scrollIntoView({ behavior:"smooth", block:"start" });
+  else $(`.card[data-id="${id}"]`)?.scrollIntoView({ block:"nearest", inline:"nearest" });
 }
 
 /* Linked cards: merge proposals waiting for the user, merged (covered) cards, related cards. */
 function jumpTo(id) {
-  if (dlg.open) dlg.close();
+  closePanel();
   if (ask.open) ask.close();
   openCard(id);
 }
+function closePanel() {
+  if (openId === null) return;
+  panelGeneration++;
+  const old = openId;
+  openId = null;
+  editingFields.clear();
+  titleDraft = false;
+  dlg.hidden = true;
+  if (location.hash === `#card-${old}`) history.replaceState(null, "", `${location.pathname}${location.search}`);
+  document.querySelectorAll(".card.selected").forEach((el) => el.classList.remove("selected"));
+  if (openerId !== null) focusCard(openerId, "open");
+}
+function showPanelTab() {
+  const details = panelTab === "details";
+  $("#detailsPane").hidden = !details;
+  $("#historyPane").hidden = details;
+  $("#detailsTab").setAttribute("aria-pressed", String(details));
+  $("#historyTab").setAttribute("aria-pressed", String(!details));
+}
+function syncPanel() {
+  const c = cards.find((x) => x.id === openId);
+  if (!c) { closePanel(); return; }
+  renderLog();
+  renderAgent();
+  renderLinks();
+  $("#archivedNote").hidden = !c.archived;
+  $("#archiveCard").textContent = c.archived ? "Unarchive" : "Archive";
+  form.column.disabled = c.archived;
+  form.priority.disabled = c.archived;
+  $("#dlgTitle").textContent = `${boardName} › #${c.id}${c.taskId ? ` · ${c.taskId}` : ""}`;
+  $("#dlgHeading").textContent = `Card #${c.id}: ${c.title}`;
+  const active = document.activeElement;
+  if (!titleDraft && active !== titleInput) titleInput.value = c.title;
+  for (const k of ["column", "type", "taskId", "label", "priority", "needsYou", "blocked"]) {
+    if (active === form[k]) continue;
+    if (k === "needsYou" || k === "blocked") form[k].checked = c[k];
+    else form[k].value = k === "column" ? visibleColumn(c[k]) : c[k] ?? (k === "priority" ? "none" : "");
+  }
+  for (const key of ["needsYou", "blocked"]) {
+    const button = document.querySelector(`[data-flag="${key}"]`);
+    if (active !== button) button.setAttribute("aria-pressed", String(c[key]));
+  }
+  for (const button of document.querySelectorAll(".property-value")) {
+    const key = button.dataset.property;
+    const value = key === "column" ? visibleColumn(c.column) : key === "label" ? c.label || "" : c[key];
+    if (active !== button && !button.parentElement.querySelector(".property-pop:popover-open")) button.textContent = key === "label" ? value || "No label" : propertyNames[value] ?? value;
+    button.disabled = c.archived && ["column", "priority"].includes(key);
+  }
+  for (const k of fieldKeys) {
+    if (active === form[k] || editingFields.has(k)) continue;
+    form[k].value = c[k] ?? "";
+    setMode(k, false);
+  }
+  if (active !== form.options && !editingFields.has("options")) form.options.value = c.options.join("\n");
+  if (active !== form.multi && !editingFields.has("multi")) form.multi.checked = c.multi;
+  if (active !== form.recommended && !editingFields.has("recommended")) fillRecommended(c.recommended);
+  $("#optBox").hidden = c.type !== "decision";
+}
 async function linkAct(path, body = {}) {
+  const activeId = openId;
   try { await api(path, "POST", body); await load(); }
-  catch (e) { $("#formMsg").textContent = e.message; }
+  catch (e) { if (openId === activeId) $("#formMsg").textContent = e.message; else banner(e.message); }
 }
 function linkRow(kind, id, extra, ...acts) {
   const o = cards.find((x) => x.id === id);
   const open = h("button", { type: "button", className: "lk-open", textContent: `#${id} ${o ? o.title : "(missing card)"}`, disabled: !o, onclick: () => jumpTo(id) });
   return h("li", { className: "lk" },
     h("span", { className: "lk-kind", textContent: kind }), open,
-    o && h("span", { className: "lk-col", textContent: `in ${labels[visibleColumn(o.column)] ?? o.column}` }),
+    o && h("span", { className: "lk-col", textContent: labels[visibleColumn(o.column)] ?? o.column }),
     acts.length && h("span", { className: "lk-acts" }, ...acts),
     extra && h("p", { className: "lk-why", textContent: extra }));
 }
@@ -839,7 +1225,7 @@ function renderLinks() {
 
 function renderAgent() {
   const c = cards.find((x) => x.id === openId);
-  const chip = c && agentChip(c);
+  const chip = c && agentChip(c, true);
   $("#dlgAgent").hidden = !chip;
   $("#dlgAgent").replaceChildren(...(chip ? [chip] : []));
 }
@@ -860,13 +1246,15 @@ function renderLog() {
 const fieldKeys = ["description", "verifyNotes", "howToVerify"];
 const fieldEl = (k) => $(`.mdf[data-field="${k}"]`);
 
-// A field with content shows rendered markdown; Edit swaps in the textarea. Empty fields stay editable.
+const emptyField = { description: "No description.", verifyNotes: "No verify notes.", howToVerify: "No verification steps." };
 function setMode(k, edit) {
   const f = fieldEl(k), ta = form[k];
-  if (!edit) f.querySelector(".mdview").innerHTML = renderMarkdown(ta.value);
+  if (!edit) f.querySelector(".mdview").innerHTML = renderMarkdown(ta.value.trim() ? ta.value : emptyField[k]);
   f.querySelector(".mdview").hidden = edit;
   ta.hidden = !edit;
-  f.querySelector(".edit").textContent = edit ? "Done" : "Edit";
+  f.querySelector(".edit").textContent = edit ? "Save" : "Edit";
+  const cancel = f.querySelector(".cancel-edit");
+  if (cancel) cancel.hidden = !edit;
   setProgress(k);
 }
 
@@ -876,51 +1264,61 @@ function setProgress(k) {
   p.hidden = !total;
   p.classList.toggle("full", total > 0 && done === total);
   p.querySelector("i").style.width = total ? `${Math.round((done / total) * 100)}%` : "0";
-  p.querySelector(".n").textContent = `${done}/${total}`;
+  p.querySelector(".n").textContent = `${done} of ${total}`;
+  p.dataset.count = `${done} of ${total}`;
 }
 
 for (const k of fieldKeys) {
   const f = fieldEl(k), ta = form[k], btn = f.querySelector(".edit");
-  btn.onclick = () => {
-    const edit = ta.hidden;
-    setMode(k, edit || !ta.value.trim());
-    if (edit) ta.focus();
-  };
-  ta.addEventListener("input", () => setProgress(k));
-  f.querySelector(".convert")?.addEventListener("click", () => {
-    const next = listToTasks(ta.value);
-    $("#formMsg").textContent = next === ta.value ? "No plain list items to convert." : "Converted to subtasks. Save the card to keep it.";
-    ta.value = next;
-    setMode(k, !ta.value.trim());
-  });
-  ta.addEventListener("blur", (e) => {
-    if (e.relatedTarget === btn || !document.hasFocus() || !ta.value.trim()) return;
+  const cancel = h("button", { type:"button", className:"cancel-edit", textContent:"Cancel", hidden:true, onclick:() => {
+    bumpFieldRevision(k);
+    ta.value = cards.find((c) => c.id === openId)?.[k] ?? "";
+    editingFields.delete(k);
     setMode(k, false);
+    cancel.hidden = true;
+  } });
+  f.querySelector(".mdtools").append(cancel);
+  btn.onclick = async () => {
+    if (!ta.hidden) {
+      if (openId === null) return;
+      const id = openId;
+      const generation = panelGeneration;
+      const revision = fieldRevisions.get(k) ?? 0;
+      const value = ta.value;
+      const saved = await updateField(id, { [k]:value });
+      if (!saved || openId !== id || generation !== panelGeneration) return;
+      if ((fieldRevisions.get(k) ?? 0) !== revision || ta.value !== value) return;
+      editingFields.delete(k);
+      setMode(k, false);
+    } else {
+      editingFields.add(k);
+      setMode(k, true);
+      ta.focus();
+    }
+  };
+  ta.addEventListener("input", () => { bumpFieldRevision(k); editingFields.add(k); setProgress(k); });
+  f.querySelector(".convert")?.addEventListener("click", () => {
+    if (ta.hidden) setMode(k, true);
+    bumpFieldRevision(k);
+    editingFields.add(k);
+    const next = listToTasks(ta.value);
+    $("#formMsg").textContent = next === ta.value ? "No plain list items to convert." : "Converted to subtasks. Save to keep the change.";
+    ta.value = next;
+    setProgress(k);
+    ta.focus();
   });
   f.querySelector(".mdview").addEventListener("change", async (e) => {
     const box = e.target.closest?.("input[data-task]");
     if (!box) return;
-    ta.value = toggleTask(ta.value, Number(box.dataset.task), box.checked);
+    const taskIndex = Number(box.dataset.task);
+    bumpFieldRevision(k);
+    ta.value = toggleTask(ta.value, taskIndex, box.checked);
     setMode(k, false);
-    await save(false);
+    const id = openId;
+    if (id === null) return;
+    await updateField(id, { [k]:ta.value });
+    if (openId === id) f.querySelector(`.mdview input[data-task="${taskIndex}"]`)?.focus();
   });
-}
-
-async function save(close = true) {
-  if (openId === null || !form.reportValidity()) return;
-  const body = Object.fromEntries(["title", "column", "type", "taskId", "phase", "lane", "description", "verifyNotes", "howToVerify"].map((k) => [k, form[k].value]));
-  body.column = form.column.value === "backlog" && cards.find((c) => c.id === openId)?.column === "planned" ? "planned" : legacyColumn(form.column.value);
-  body.needsYou = form.needsYou.checked;
-  body.blocked = form.blocked.checked;
-  body.options = form.options.value.split("\n").map((o) => o.trim()).filter(Boolean);
-  body.recommended = form.recommended.value;
-  body.multi = form.multi.checked;
-  try {
-    await api(`/api/cards/${openId}`, "PUT", body);
-    $("#formMsg").textContent = "Saved";
-    if (close) dlg.close();
-    await load();
-  } catch (e) { $("#formMsg").textContent = `Not saved: ${e.message}`; }
 }
 
 const fillRecommended = (cur = form.recommended.value) => {
@@ -929,8 +1327,171 @@ const fillRecommended = (cur = form.recommended.value) => {
   form.recommended.value = labels.includes(cur) ? cur : "";
 };
 form.options.addEventListener("input", () => fillRecommended());
-form.type.onchange = () => { $("#optBox").hidden = form.type.value !== "decision"; };
-form.onsubmit = (e) => { e.preventDefault(); save(); };
+for (const key of ["taskId"]) {
+  const input = form[key];
+  const saveInput = () => {
+    const value = input.value.trim();
+    if (key === "label" && /^(backlog|inbox|plan|planned|todo|to-do|in[- ]progress|verify|done|later|someday)$/i.test(value)) {
+      $("#formMsg").textContent = 'Label is an area, not a status. Leave it empty for one-off work.';
+      input.focus();
+      return;
+    }
+    void updateField(openId, { [key]:value });
+  };
+  input.addEventListener("change", saveInput);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+    if (e.key === "Escape") { input.value = cards.find((c) => c.id === openId)?.[key] ?? ""; input.blur(); }
+  });
+}
+for (const key of ["needsYou", "blocked"]) {
+  document.querySelector(`[data-flag="${key}"]`).onclick = async (event) => {
+    const button = event.currentTarget;
+    const id = openId;
+    if (id === null) return;
+    const value = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", String(value));
+    form[key].checked = value;
+    await updateField(id, { [key]:value });
+  };
+}
+titleInput.addEventListener("input", () => { titleRevision++; titleDraft = true; });
+titleInput.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    titleRevision++;
+    titleInput.value = cards.find((c) => c.id === openId)?.title ?? "";
+    titleDraft = false;
+    titleInput.blur();
+  } else if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    void saveTitle();
+  }
+});
+async function saveTitle() {
+  if (!titleDraft || openId === null) return;
+  const title = titleInput.value.trim();
+  if (!title) { titleInput.value = cards.find((c) => c.id === openId)?.title ?? ""; titleDraft = false; return; }
+  const id = openId;
+  const generation = panelGeneration;
+  const revision = titleRevision;
+  titleDraft = false;
+  const saved = await updateField(id, { title });
+  if (saved && openId === id && generation === panelGeneration && titleRevision === revision && titleInput.value.trim() === title) {
+    titleInput.value = title;
+    titleInput.blur();
+  } else if (openId === id && generation === panelGeneration && titleRevision === revision) titleDraft = true;
+}
+titleInput.addEventListener("blur", () => { void saveTitle(); });
+for (const key of ["options", "recommended", "multi"]) {
+  form[key].addEventListener(key === "multi" ? "change" : "blur", () => {
+    if (openId === null) return;
+    const patch = {
+      options:form.options.value.split("\n").map((o) => o.trim()).filter(Boolean),
+      recommended:form.recommended.value,
+      multi:form.multi.checked,
+    };
+    void updateField(openId, patch);
+  });
+}
+$("#close").onclick = closePanel;
+$("#detailsTab").onclick = () => { panelTab = "details"; showPanelTab(); };
+$("#historyTab").onclick = () => { panelTab = "history"; showPanelTab(); };
+$("#archiveCard").onclick = async () => {
+  const id = openId;
+  if (id === null) return;
+  const c = cards.find((x) => x.id === id);
+  if (!c) return;
+  try {
+    await api(`/api/cards/${id}/${c.archived ? "unarchive" : "archive"}`, "POST", {});
+    await load();
+  } catch (error) { if (openId === id) $("#formMsg").textContent = error.message; else banner(error.message); }
+};
+form.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && e.target === titleInput) e.stopPropagation();
+});
+
+const searchDlg = $("#searchDlg"), searchInput = $("#search"), searchResults = $("#searchResults");
+let searchIndex = 0, searchEntries = [];
+function searchCommands(query) {
+  const names = [
+    ["Add card", "Plan", () => { searchDlg.close(); archivedOnly = needsOnly = agentsOnly = false; const col = "backlog"; composing = col; drafts[col] = ""; render(); $(".composer textarea")?.focus(); }],
+    ["Needs you", "View", () => { needsOnly = true; agentsOnly = archivedOnly = false; }],
+    ["Agents working", "View", () => { agentsOnly = true; needsOnly = archivedOnly = false; }],
+    ["Archived", "View", () => { archivedOnly = true; needsOnly = agentsOnly = false; }],
+    [isDark() ? "Switch to light mode" : "Switch to dark mode", "Theme", toggleTheme],
+  ];
+  for (const label of [...new Set(cards.filter((c) => c.label && !c.archived).map((c) => c.label))]) names.push([`Filter by label ${label}`, "Label", () => { labelF = label; store.set("board.label", label); }]);
+  if (query) names.unshift([`Filter board by "${query}"`, "Filter", () => { q = query.toLowerCase(); }]);
+  return names.filter(([name]) => name.toLowerCase().includes(query.toLowerCase()));
+}
+function renderSearch() {
+  const query = searchInput.value.trim();
+  const lower = query.toLowerCase();
+  const id = /^#?\d+$/.test(query) ? Number(query.replace("#", "")) : null;
+  const cardMatches = (query ? cards.filter((c) => !c.archived && !c.coveredBy && (id !== null ? hasId(c, id) : `${c.title} ${c.taskId} ${c.label}`.toLowerCase().includes(lower))) : cards.filter((c) => !c.archived && needs(c))).slice(0, 7);
+  const commandMatches = searchCommands(query);
+  searchEntries = [
+    ...cardMatches.map((c) => ({ title:`#${c.id} · ${c.title}`, detail:labels[visibleColumn(c.column)] ?? c.column, run:() => { searchDlg.close(); openCard(c.id); } })),
+    ...commandMatches.map(([title, detail, run]) => ({ title, detail, run:() => { run(); searchDlg.close(); render(); } })),
+  ];
+  searchIndex = Math.min(searchIndex, Math.max(searchEntries.length - 1, 0));
+  const nodes = [];
+  if (cardMatches.length) {
+    nodes.push(h("h2", { className:"search-group", textContent:"Cards" }));
+    cardMatches.forEach((card, i) => nodes.push(h("button", { type:"button", role:"option", ariaSelected:String(i === searchIndex), onclick:searchEntries[i].run }, h("span", { textContent:searchEntries[i].title }), h("span", { className:"side-count", textContent:searchEntries[i].detail }))));
+  }
+  if (commandMatches.length) {
+    nodes.push(h("h2", { className:"search-group", textContent:"Commands" }));
+    commandMatches.forEach(([title, detail, run], i) => {
+      const index = cardMatches.length + i;
+      nodes.push(h("button", { type:"button", role:"option", ariaSelected:String(index === searchIndex), onclick:searchEntries[index].run }, h("span", { textContent:title }), h("span", { className:"side-count", textContent:detail })));
+    });
+  }
+  if (query && !cardMatches.length) nodes.push(h("p", { className:"hint", textContent:`Nothing matches "${query}". Archived cards are not searched.` }));
+  if (!nodes.length) nodes.push(h("p", { className:"hint", textContent:"No cards need you right now. Commands are available below." }));
+  searchResults.replaceChildren(...nodes);
+}
+function openSearch() {
+  if (!searchDlg.open) searchDlg.showModal();
+  searchInput.value = "";
+  searchIndex = 0;
+  renderSearch();
+  searchInput.focus();
+}
+searchInput.addEventListener("input", () => { searchIndex = 0; renderSearch(); });
+searchInput.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    searchIndex = Math.max(0, Math.min(searchEntries.length - 1, searchIndex + (e.key === "ArrowDown" ? 1 : -1)));
+    renderSearch();
+  } else if (e.key === "Enter" && searchEntries[searchIndex]) {
+    e.preventDefault();
+    searchEntries[searchIndex].run();
+  }
+});
+searchDlg.onclose = () => $("#searchOpen").focus();
+$("#searchOpen").onclick = openSearch;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "k" || (e.key.toLowerCase() === "f" && !searchDlg.open))) {
+    e.preventDefault();
+    openSearch();
+  } else if (e.key === "Escape" && !searchDlg.open && !ask.open) {
+    const pop = document.querySelector(":popover-open");
+    if (pop) { e.preventDefault(); pop.hidePopover(); }
+    else if (!dlg.hidden) closePanel();
+  }
+});
+$("#addCard").onclick = () => { archivedOnly = false; composing = "backlog"; drafts.backlog = ""; render(); $(".composer textarea")?.focus(); };
+$("#themeToggle").onclick = () => {
+  toggleTheme();
+  renderSidebar();
+};
+window.addEventListener("hashchange", () => {
+  const id = /^#card-(\d+)$/.exec(location.hash);
+  if (id) openCard(Number(id[1]), true);
+  else closePanel();
+});
+form.onsubmit = (e) => e.preventDefault();
 
 /* decision card: a question with an answer button that moves the card to done */
 const ask = $("#askDlg"), askForm = $("#askForm");
@@ -1011,7 +1572,8 @@ askForm.addEventListener("input", () => { askDirty = true; syncTabs(); });
 askForm.onsubmit = async (e) => {
   e.preventDefault();
   if (askId === null) return;
-  const c = cards.find((x) => x.id === askId);
+  const id = askId;
+  const c = cards.find((x) => x.id === id);
   const picked = (i) => [...askForm.querySelectorAll(`input[name=q${i}]:checked`)].map((n) => n.value);
   const gap = c?.questions.length > 1 ? c.questions.findIndex((_, i) => !groupDone(i)) : -1;
   if (gap >= 0) { showTab(gap, true); $("#askMsg").textContent = `Answer "${tabName(c.questions[gap], gap)}" before submitting.`; return; }
@@ -1019,56 +1581,42 @@ askForm.onsubmit = async (e) => {
     ? { answers: c.questions.map((q, i) => ({ choices: picked(i), comment: askForm.elements[`note${i}`]?.value ?? "" })), comment: $("#askComment").value }
     : { choices: picked(0), comment: $("#askComment").value };
   try {
-    await api(`/api/cards/${askId}/answer`, "POST", body);
-    ask.close();
+    await api(`/api/cards/${id}/answer`, "POST", body);
+    if (askId === id) ask.close();
     await load();
-  } catch (err) { $("#askMsg").textContent = err.message; }
+  } catch (err) { if (askId === id) $("#askMsg").textContent = err.message; else banner(err.message); }
 };
 $("#askReopen").onclick = async () => {
-  try { await api(`/api/cards/${askId}/reopen`, "POST", {}); ask.close(); await load(); } catch (err) { $("#askMsg").textContent = err.message; }
+  const id = askId;
+  if (id === null) return;
+  try { await api(`/api/cards/${id}/reopen`, "POST", {}); if (askId === id) ask.close(); await load(); } catch (err) { if (askId === id) $("#askMsg").textContent = err.message; else banner(err.message); }
 };
 $("#askClose").onclick = () => ask.close();
 $("#askEdit").onclick = () => { const id = askId; ask.close(); openCard(id, true); };
-ask.onclose = () => { askId = null; if (!$("#board").contains(document.activeElement) && !dlg.open) focusCard(openerId, "open"); };
+ask.onclose = () => { askId = null; if (!$("#board").contains(document.activeElement) && dlg.hidden) focusCard(openerId, "open"); };
 ask.onclick = (e) => { if (e.target === ask) ask.close(); };
-$("#close").onclick = () => dlg.close();
-$("#del").onclick = async () => {
-  if (openId === null || !confirm(`Delete card #${openId}? This removes its file.`)) return;
-  try { await api(`/api/cards/${openId}`, "DELETE"); dlg.close(); await load(); } catch (e) { $("#formMsg").textContent = e.message; }
-};
-dlg.onclose = () => {
-  openId = null;
-  if (!$("#board").contains(document.activeElement)) focusCard(openerId, "open");
-};
-dlg.onclick = (e) => { if (e.target === dlg) dlg.close(); };
 
 async function onPaste(e) {
   const file = [...(e.clipboardData?.files ?? [])].find((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type));
   if (!file) return;
   e.preventDefault();
   const ta = e.target;
+  const cardId = openId;
   try {
     const res = await fetch("/api/images", { method: "POST", headers: { "content-type": file.type }, body: file });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
+    if (cardId === null || openId !== cardId || !dlg.contains(ta)) return;
     const md = `![](${data.url})`;
+    editingFields.add(ta.name);
     ta.setRangeText(md, ta.selectionStart, ta.selectionEnd, "end");
-    $("#formMsg").textContent = "Image added. Save the card to keep the reference.";
-  } catch (err) { $("#formMsg").textContent = `Image not uploaded: ${err.message}`; }
+    setProgress(ta.name);
+    $("#formMsg").textContent = "Image added. Save to keep the reference.";
+  } catch (err) { if (cardId === openId) $("#formMsg").textContent = `Image not uploaded: ${err.message}`; else banner(`Image not uploaded: ${err.message}`); }
 }
 for (const k of ["description", "verifyNotes"]) form[k].addEventListener("paste", onPaste);
 
-$("#search").oninput = (e) => { q = e.target.value.trim().toLowerCase(); render(); };
 $("#copyPrompt").onclick = () => { const c = cards.find((x) => x.id === openId); if (c) copyPrompt(c); };
-$("#type").onchange = (e) => { typeF = e.target.value; store.set("board.type", typeF); render(); };
-$("#needs").onclick = () => { needsOnly = !needsOnly; render(); };
-$("#topics").onclick = (e) => {
-  const b = e.target.closest("button[data-topic]");
-  if (!b) return;
-  topicF = b.dataset.topic === topicF ? "" : b.dataset.topic;
-  store.set("board.phase", topicF);
-  render();
-};
 
 /* live reload */
 const es = new EventSource("/api/events");
@@ -1077,8 +1625,8 @@ es.onmessage = () => { clearTimeout(reloadT); reloadT = setTimeout(load, 300); }
 es.onerror = () => { if (loaded) banner("Live updates disconnected. Reconnecting."); };
 es.onopen = () => { if (loaded) load(); };
 
-api("/api/info").then((i) => { $("#name").textContent = i.name; boardName = i.name; syncQuestions(); columns = [...new Set(i.columns.map(visibleColumn))]; if (i.agentLiveMs) agentLiveMs = i.agentLiveMs; }).catch(() => {}).finally(load);
-setInterval(() => { if (document.hidden) return; if (cards.some((c) => c.agent)) { render(); if (dlg.open) renderAgent(); } }, 30000);
+api("/api/info").then((i) => { $("#name").textContent = i.name; boardName = i.name; $("#version").textContent = "v0.6.0"; syncQuestions(); columns = [...new Set(i.columns.map(visibleColumn))]; if (i.agentLiveMs) agentLiveMs = i.agentLiveMs; }).catch(() => {}).finally(load);
+setInterval(() => { if (document.hidden) return; if (cards.some((c) => c.agent)) { render(); if (!dlg.hidden) renderAgent(); } }, 30000);
 </script>
 </body>
 </html>

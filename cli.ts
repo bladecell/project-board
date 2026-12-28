@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { basename, dirname, join, resolve } from "node:path";
 import {
-  boardDir, cleanOptions, optLabel, boardRel, columns, statusTopic, setTicks, mergeCards, unmergeCard, linkCards, relationText, similarCards, topicHint, convertSubtasks, createCard, claimCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types,
+  boardDir, cleanOptions, optLabel, boardRel, columns, priorities, statusLabel, setTicks, mergeCards, unmergeCard, linkCards, relationText, similarCards, labelHint, convertSubtasks, createCard, claimCard, archiveCard, unarchiveCard, hasBoard, initBoard, refreshWorkflow, isAgentLive, loadCards, moveCard, setSteps, serializeCard, sortCards, startAgent, stopAgent, touchAgents, types, updateCard,
   type Card,
 } from "./lib";
 import { getCommits, linkCommits } from "./commits";
@@ -15,7 +15,8 @@ import { installMcp, onPath } from "./installmcp";
 
 const usage = `board                      start the web board in this project
 board init                 create the board dir, update .gitignore, add the workflow block to CLAUDE.md (created if missing)
-board add "title" --type bug|feature|task|decision --task J1979.5 --topic J1979 --lane L [--column inbox] [--needs-you] [--blocked]
+board add "title" --type bug|feature|task|decision --task J1979.5 --label J1979 [--priority none|low|medium|high|urgent] [--column inbox] [--needs-you] [--blocked]
+                           --topic and --phase are label aliases; --lane is accepted and ignored
                            decisions: --option "A :: why" --option "B :: why" [--recommended A] [--multi]
 board move <id> <column> [--notes "what ran + result"] [--steps "- [ ] check one\n- [ ] check two"]
 board steps <id> [--steps "..."]  append manual checks to How to verify (or pipe them on stdin)
@@ -24,7 +25,11 @@ board merge <into> <id>... [--notes "reason"]  fold cards into one: they leave t
 board unmerge <id>          put a merged card back on the board
 board link <id> <id>... [--unlink]  mark cards as related (both ways)
 board list [column]        one line per card (done is hidden unless asked for)
+board list --archived      only archived cards
 board show <id>
+board priority <id> <none|low|medium|high|urgent>
+board archive <id>
+board unarchive <id>
 board start <id> [--session label]  move a todo (or verify) card to in-progress and mark an agent as working on it
 board stop <id>            clear the agent marker
 board touch                heartbeat for a Claude Code hook (reads hook JSON on stdin, silent)
@@ -44,8 +49,8 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     dir: { type: "string" }, port: { type: "string" }, open: { type: "boolean" },
-    type: { type: "string" }, column: { type: "string" }, task: { type: "string" }, topic: { type: "string" }, phase: { type: "string" },
-    lane: { type: "string" }, "needs-you": { type: "boolean" }, blocked: { type: "boolean" }, notes: { type: "string" }, session: { type: "string" }, steps: { type: "string" }, hooks: { type: "boolean" }, shared: { type: "boolean" }, "dry-run": { type: "boolean" }, "opencode-v1": { type: "boolean" },
+    type: { type: "string" }, column: { type: "string" }, task: { type: "string" }, label: { type: "string" }, topic: { type: "string" }, phase: { type: "string" },
+    priority: { type: "string" }, lane: { type: "string" }, archived: { type: "boolean" }, "needs-you": { type: "boolean" }, blocked: { type: "boolean" }, notes: { type: "string" }, session: { type: "string" }, steps: { type: "string" }, hooks: { type: "boolean" }, shared: { type: "boolean" }, "dry-run": { type: "boolean" }, "opencode-v1": { type: "boolean" },
     option: { type: "string", multiple: true }, recommended: { type: "string" }, multi: { type: "boolean" },
     unlink: { type: "boolean" }, help: { type: "boolean", short: "h" },
   },
@@ -184,10 +189,10 @@ try {
   } else if (cmd === "add") {
     const title = args.join(" ").trim();
     if (!title) fail('usage: board add "title" [options]');
-    const topic = values.topic ?? values.phase; // --phase: old name
-    const missing = [["type", values.type], ["task", values.task], ["topic", topic], ["lane", values.lane]].filter(([, v]) => v === undefined).map(([k]) => `--${k}`);
-    if (missing.length) fail(`missing ${missing.join(", ")}: set type, task id, topic and lane on every card (pass "" to leave one empty, e.g. --topic "")`);
-    if (topic && statusTopic(topic)) fail(topicHint);
+    const label = values.label ?? values.topic ?? values.phase;
+    const missing = [["type", values.type], ["task", values.task], ["label", label]].filter(([, v]) => v === undefined).map(([k]) => `--${k}`);
+    if (missing.length) fail(`missing ${missing.join(", ")}: required flags are --type, --task and --label (pass "" to leave label empty)`);
+    if (label && statusLabel(label)) fail(labelHint);
     if (values.type && !(types as readonly string[]).includes(values.type)) fail(`unknown type "${values.type}" (${types.join(", ")})`);
     const similar = similarCards(loadCards(need()), title);
     const options = values.option ? cleanOptions(values.option) : [];
@@ -196,7 +201,7 @@ try {
     if (values.recommended && !options.some((o) => optLabel(o) === values.recommended)) fail("--recommended must match the label of one --option");
     const c = createCard(need(), {
       title, ...(values.type && { type: values.type }), ...(options.length && { options, needsYou: true, recommended: values.recommended ?? "", multi: !!values.multi }), ...(values.column && { column: column(values.column) }),
-      ...(values.task && { taskId: values.task }), ...(topic && { phase: topic }), ...(values.lane && { lane: values.lane }),
+      ...(values.task && { taskId: values.task }), label, ...(values.priority !== undefined && { priority: values.priority }),
       ...(values["needs-you"] && { needsYou: true }), ...(values.blocked && { blocked: true }),
     }, { by: "cli" });
     console.log(line(c));
@@ -204,6 +209,14 @@ try {
   } else if (cmd === "move") {
     if (args.length < 2) fail("usage: board move <id> <column> [--notes ...]");
     console.log(line(moveCard(need(), cardId(args[0]), column(args[1]), null, values.notes, { by: "cli" }, values.steps)));
+  } else if (cmd === "priority") {
+    if (args.length !== 2) fail("usage: board priority <id> <none|low|medium|high|urgent>");
+    if (!(priorities as readonly string[]).includes(args[1])) fail(`invalid priority "${args[1]}" (${priorities.join(", ")})`);
+    console.log(line(updateCard(need(), cardId(args[0]), { priority: args[1] }, { by: "cli" })));
+  } else if (cmd === "archive" || cmd === "unarchive") {
+    if (args.length !== 1) fail(`usage: board ${cmd} <id>`);
+    const id = cardId(args[0]);
+    console.log(line(cmd === "archive" ? archiveCard(need(), id, { by: "cli" }) : unarchiveCard(need(), id, { by: "cli" })));
   } else if (cmd === "start") {
     const c = claimCard(need(), cardId(args[0]), values.session ?? (process.env.CLAUDE_SESSION_ID || "claude"), { by: "cli" });
     console.log(line(c));
@@ -211,7 +224,7 @@ try {
     console.log(line(stopAgent(need(), cardId(args[0]), { by: "cli" })));
   } else if (cmd === "list") {
     const col = args[0] ? column(args[0]) : null;
-    const cards = sortCards(loadCards(need())).filter((c) => !c.coveredBy && (col ? c.column === col : c.column !== "done"));
+    const cards = sortCards(loadCards(need())).filter((c) => !c.coveredBy && (values.archived ? c.archived && (!col || c.column === col) : !c.archived && (col ? c.column === col : c.column !== "done")));
     console.log(cards.length ? cards.map(line).join("\n") : "(no cards)");
   } else if (cmd === "subtasks") {
     const dir = need();

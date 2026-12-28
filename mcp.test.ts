@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { answerCard, boardDir, createCard, initBoard, loadCards, moveCard, startAgent } from "./lib";
+import { answerCard, archiveCard, boardDir, createCard, initBoard, loadCards, moveCard, startAgent } from "./lib";
 import { createMcp, latestVersion, supportedVersions } from "./mcp";
 
 const scratch = tmpdir();
@@ -54,10 +54,15 @@ describe("protocol", () => {
     expect((m.handle(null) as any).error.code).toBe(-32600);
     expect((m.handle({ id: 1 }) as any).error.code).toBe(-32600);
   });
-  test("tools/list names the nine tools with object schemas", () => {
+  test("tools/list schemas require one label name and advertise priority and ignored lane", () => {
     const tools = rpc(createMcp(root), "tools/list").result.tools;
     expect(tools.map((t: any) => t.name).sort()).toEqual(["add_card", "add_note", "board_list", "board_show", "claim_card", "link_cards", "merge_cards", "move_to_verify", "next_card", "release_card", "set_how_to_verify", "tick_how_to_verify"]);
     for (const t of tools) expect(t.inputSchema.type).toBe("object");
+    const add = tools.find((t: any) => t.name === "add_card").inputSchema;
+    expect(add.required).toEqual(["title", "type", "taskId"]);
+    expect(add.anyOf).toEqual([{ required: ["label"] }, { required: ["topic"] }, { required: ["phase"] }]);
+    expect(add.properties.priority.enum).toEqual(["none", "low", "medium", "high", "urgent"]);
+    expect(add.properties.lane).toBeDefined();
   });
   test("unknown tool and bad arguments are protocol errors", () => {
     const m = hello();
@@ -78,30 +83,38 @@ describe("protocol", () => {
 });
 
 describe("tools", () => {
-  test("board_list hides done, filters, rejects unknown columns", () => {
+  test("board_list hides done and archived by default, filters, rejects unknown columns", () => {
     mk("a", "todo"); mk("b", "done");
+    const archived = mk("old", "todo");
+    archiveCard(dir, archived.id, ui);
     const m = hello();
     expect(call(m, "board_list", {}).content[0].text).toContain("a");
     expect(call(m, "board_list", {}).content[0].text).not.toContain("  b");
+    expect(call(m, "board_list", {}).content[0].text).not.toContain("old");
+    expect(call(m, "board_list", {}).structuredContent.cards.map((c: any) => c.id)).not.toContain(archived.id);
     expect(call(m, "board_list", { column: "done" }).structuredContent.cards).toHaveLength(1);
     expect(call(m, "board_list", { column: "bogus" }).isError).toBe(true);
     expect(call(m, "board_list", { column: 5 }).isError).toBe(true);
   });
   test("board_show returns the card and fails for unknown ids", () => {
-    const c = mk("shown", "todo");
+    const c = createCard(dir, { title: "shown", column: "todo", label: "Area", priority: "high" }, ui);
     const m = hello();
-    expect(call(m, "board_show", { id: c.id }).content[0].text).toContain("shown");
+    expect(call(m, "board_show", { id: c.id }).content[0].text).toContain("Area  high");
+    expect(call(m, "board_show", { id: c.id }).structuredContent).toMatchObject({ label: "Area", priority: "high" });
     expect(call(m, "board_show", { id: 99 }).isError).toBe(true);
     for (const id of [0, -1, 1.5, "x", null, {}, undefined]) expect(call(m, "board_show", { id }).isError).toBe(true);
     expect(call(m, "board_show", { id: String(c.id) }).isError).toBeUndefined();
   });
   test("next_card returns the top todo card not held by a live agent", () => {
-    const a = mk("first", "todo"); const b = mk("second", "todo");
+    const a = createCard(dir, { title: "first", column: "todo", priority: "low", order: 1 }, ui);
+    const b = createCard(dir, { title: "urgent", column: "todo", priority: "urgent", order: 20 }, ui);
     mk("inbox one", "inbox");
+    const archived = createCard(dir, { title: "archived urgent", column: "todo", priority: "urgent" }, ui);
+    archiveCard(dir, archived.id, ui);
     const m = hello();
-    expect(call(m, "next_card", {}).structuredContent.id).toBe(a.id);
-    startAgent(dir, a.id, "someone-else", ui, true);
-    expect(call(m, "next_card", {}).structuredContent.id).toBe(a.id);
+    expect(call(m, "next_card", {}).structuredContent.id).toBe(b.id);
+    startAgent(dir, b.id, "someone-else", ui, true);
+    expect(call(m, "next_card", {}).structuredContent.id).toBe(b.id);
     moveCard(dir, a.id, "done", null, undefined, ui);
     moveCard(dir, b.id, "done", null, undefined, ui);
     expect(call(m, "next_card", {}).content[0].text).toBe("no cards in todo");
@@ -135,6 +148,13 @@ describe("tools", () => {
     expect(call(m, "claim_card", { id: stale.id }).isError).toBeUndefined();
     expect(card(stale.id).agent).toBe("claude-code-ab12");
   });
+  test("claim refuses archived cards before covered or approval guards", () => {
+    const c = mk("archived work", "inbox");
+    archiveCard(dir, c.id, ui);
+    const result = call(hello(), "claim_card", { id: c.id });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toBe(`card ${c.id} is archived; unarchive it first`);
+  });
   test("move_to_verify needs in-progress, notes, and clears the marker", () => {
     const m = hello();
     const c = mk("w", "todo");
@@ -156,21 +176,31 @@ describe("tools", () => {
     expect(call(hello(), "move_to_verify", { id: c.id, notes: "n" }).isError).toBe(true);
     expect(card(c.id).column).toBe("in-progress");
   });
-  test("add_card requires type, taskId, phase and lane (empty string allowed)", () => {
+  test("add_card requires type, taskId and label; lane is optional", () => {
     const m = hello();
-    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1", lane: "l" }).isError).toBe(true);
-    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1", phase: "", lane: "l" }).isError).toBeFalsy();
+    const refused = rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1" });
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0].text).toContain("type, taskId and label");
+    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "P1", label: "" }).isError).toBeFalsy();
   });
-  test("add_card stores topic (phase is the old name) and refuses a status as topic", () => {
+  test("add_card stores canonical label, aliases, optional priority and ignores lane", () => {
     const m = hello();
-    const r = call(m, "add_card", { title: "x", type: "task", taskId: "J1979.5", topic: "J1979", lane: "fw" });
-    expect(card(r.structuredContent.id).phase).toBe("J1979");
+    const r = rawCall(m, "add_card", { title: "x", type: "task", taskId: "J1979.5", label: "Canonical", topic: "alias", phase: "old", priority: "urgent", lane: "fw" });
+    expect(card(r.structuredContent.id)).toMatchObject({ label: "Canonical", priority: "urgent" });
+    expect(card(r.structuredContent.id)).not.toHaveProperty("lane");
+    const topic = rawCall(m, "add_card", { title: "topic", type: "task", taskId: "J1", topic: "Topic" });
+    expect(card(topic.structuredContent.id).label).toBe("Topic");
+    const phase = rawCall(m, "add_card", { title: "phase", type: "task", taskId: "J2", phase: "Phase" });
+    expect(card(phase.structuredContent.id).label).toBe("Phase");
+    const nullLabel = rawCall(m, "add_card", { title: "null", type: "task", taskId: "J4", label: null, topic: "Alias" });
+    expect(nullLabel.isError).toBe(true);
+    expect(rawCall(m, "add_card", { title: "bad priority", type: "task", taskId: "J3", label: "x", priority: "critical" }).isError).toBe(true);
     for (const t of ["Backlog", "todo", "In progress", "later"]) {
-      const bad = rawCall(m, "add_card", { title: "x", type: "task", taskId: "", topic: t, lane: "" });
+      const bad = rawCall(m, "add_card", { title: "x", type: "task", taskId: "", label: t });
       expect(bad.isError).toBe(true);
       expect(bad.content[0].text).toContain("not a status");
     }
-    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "", phase: "Backlog", lane: "" }).isError).toBe(true);
+    expect(rawCall(m, "add_card", { title: "x", type: "task", taskId: "", phase: "Backlog" }).isError).toBe(true);
   });
   test("add_card creates in inbox only and validates input", () => {
     const m = hello();
@@ -178,7 +208,7 @@ describe("tools", () => {
     expect(card(r.structuredContent.id)).toMatchObject({ column: "inbox", type: "bug", needsYou: true, description: "details" });
     expect(card(r.structuredContent.id).history[0].by).toBe("mcp:claude-code");
     const sneaky = call(m, "add_card", { title: "x", column: "todo", phase: "p", lane: "l", taskId: "P1.2", blocked: true });
-    expect(card(sneaky.structuredContent.id)).toMatchObject({ column: "inbox", phase: "p", lane: "l", taskId: "P1.2", blocked: false });
+    expect(card(sneaky.structuredContent.id)).toMatchObject({ column: "inbox", label: "p", taskId: "P1.2", blocked: false });
     for (const a of [{}, { title: "" }, { title: "  " }, { title: 5 }, { title: "x".repeat(201) }, { title: "x", type: "nope" }, { title: "x", description: "d".repeat(10001) }, { title: "x", needsYou: "yes" }]) {
       expect(call(m, "add_card", a).isError).toBe(true);
     }
@@ -334,7 +364,7 @@ describe("hard rules: agents cannot", () => {
     call(m, "claim_card", { id: ip.id, column: "done", title: "hacked", phase: "x", needsYou: true, blocked: true });
     call(m, "add_note", { id: ip.id, text: "n", title: "hacked", column: "done", lane: "x" });
     call(m, "move_to_verify", { id: ip.id, notes: "ok", column: "done", title: "hacked" });
-    expect(card(ip.id)).toMatchObject({ column: "verify", title: "p", phase: "", lane: "", needsYou: false, blocked: false });
+    expect(card(ip.id)).toMatchObject({ column: "verify", title: "p", label: "", needsYou: false, blocked: false });
     expect(card(inbox.id).column).toBe("inbox");
     expect(card(done.id).column).toBe("done");
     expect(loadCards(dir)).toHaveLength(5);
@@ -352,6 +382,7 @@ describe("init writes the workflow block into AGENTS.md too", () => {
     expect(a).toContain("## Board workflow");
     expect(a).toContain("claim_card");
     expect(a).toContain("board start <id>");
+    expect(a).toContain("Always set `type`, `label`");
     expect(initBoard(root).agents).toBe("present");
     expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toBe(a);
     writeFileSync(join(root, "AGENTS.md"), a.replace("## Board workflow", "## Board workflow\nstale line"));

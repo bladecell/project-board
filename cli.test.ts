@@ -211,11 +211,11 @@ test("add --topic stores the topic; a status is refused", () => {
   const add = (...a: string[]) => Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, "add", "Mode 06", "--type", "task", "--task", "J1979.6", "--lane", "fw", ...a]);
   const ok = add("--topic", "J1979");
   expect(ok.exitCode).toBe(0);
-  expect(board("show", ok.stdout.toString().match(/^0*(\d+)/)![1])).toContain("phase: J1979");
+  expect(board("show", ok.stdout.toString().match(/^0*(\d+)/)![1])).toContain("label: J1979");
   const bad = add("--topic", "Backlog");
   expect(bad.exitCode).not.toBe(0);
   expect(bad.stderr.toString()).toContain("not a status");
-  expect(add().stderr.toString()).toContain("--topic");
+  expect(add().stderr.toString()).toContain("--label");
 });
 
 test("add --type decision needs --option choices", () => {
@@ -229,4 +229,89 @@ test("add --type decision needs --option choices", () => {
   const out = board("show", ok.stdout.toString().match(/^0*(\d+)/)![1]);
   expect(out).toContain("Postgres :: robust");
   expect(out).toContain("SQLite :: simple");
+});
+
+describe("label, priority and archive commands", () => {
+  const run = (...args: string[]) => Bun.spawnSync(["bun", join(import.meta.dir, "cli.ts"), "--dir", root, ...args]);
+  const add = (...args: string[]) => run("add", ...args);
+  const show = (id: number) => run("show", String(id)).stdout.toString();
+  const id = (out: string) => Number(/^0*(\d+)/.exec(out)?.[1]);
+
+  test("add accepts label and old aliases, ignores lane, and requires exactly type/task/label", () => {
+    const canonical = add("canonical", "--type", "task", "--task", "J1.1", "--label", "J1");
+    expect(canonical.exitCode).toBe(0);
+    expect(show(id(canonical.stdout.toString()))).toContain("label: J1");
+    const topic = add("topic alias", "--type", "task", "--task", "J1.2", "--topic", "Topic", "--lane", "fw");
+    expect(topic.exitCode).toBe(0);
+    expect(show(id(topic.stdout.toString()))).toContain("label: Topic");
+    expect(show(id(topic.stdout.toString()))).not.toContain("lane:");
+    const phase = add("phase alias", "--type", "task", "--task", "J1.3", "--phase", "Phase");
+    expect(phase.exitCode).toBe(0);
+    expect(show(id(phase.stdout.toString()))).toContain("label: Phase");
+    const missing = add("missing", "--type", "task");
+    expect(missing.exitCode).toBe(1);
+    expect(missing.stderr.toString()).toContain("required flags are --type, --task and --label");
+    expect(missing.stderr.toString()).not.toContain("--lane");
+    const allMissing = run("add", "missing");
+    expect(allMissing.stderr.toString()).toContain("missing --type, --task, --label");
+  });
+
+  test("add priority is optional and validated", () => {
+    const base = add("base", "--type", "task", "--task", "J2", "--label", "J2");
+    expect(base.exitCode).toBe(0);
+    expect(show(id(base.stdout.toString()))).not.toContain("priority:");
+    const prioritized = add("urgent", "--type", "task", "--task", "J3", "--label", "J3", "--priority", "urgent");
+    expect(prioritized.exitCode).toBe(0);
+    expect(show(id(prioritized.stdout.toString()))).toContain("priority: urgent");
+    const invalid = add("invalid", "--type", "task", "--task", "J4", "--label", "J4", "--priority", "critical");
+    expect(invalid.exitCode).toBe(1);
+    expect(invalid.stderr.toString()).toContain("invalid priority");
+  });
+
+  test("priority, archive and unarchive commands persist and show history", () => {
+    const made = add("commands", "--type", "task", "--task", "J5", "--label", "J5");
+    const cardId = id(made.stdout.toString());
+    const priority = run("priority", String(cardId), "high");
+    expect(priority.exitCode).toBe(0);
+    expect(run("priority", String(cardId), "critical").stderr.toString()).toContain("invalid priority");
+    expect(show(cardId)).toContain("priority: high");
+    expect(show(cardId)).toContain("priority none → high");
+    const archived = run("archive", String(cardId));
+    expect(archived.exitCode).toBe(0);
+    expect(show(cardId)).toMatch(/^archived: true$/m);
+    expect(show(cardId)).toMatch(/^.*· archived · cli$/m);
+    const restored = run("unarchive", String(cardId));
+    expect(restored.exitCode).toBe(0);
+    expect(show(cardId)).toMatch(/^.*· unarchived · cli$/m);
+  });
+
+  test("list hides archived by default and --archived shows only archived, preserving done visibility", () => {
+    const open = id(add("open", "--type", "task", "--task", "J6", "--label", "J6").stdout.toString());
+    const done = id(add("done", "--type", "task", "--task", "J7", "--label", "J7").stdout.toString());
+    const archived = id(add("archived", "--type", "task", "--task", "J8", "--label", "J8").stdout.toString());
+    expect(run("move", String(done), "done").exitCode).toBe(0);
+    expect(run("archive", String(archived)).exitCode).toBe(0);
+    const normal = run("list").stdout.toString();
+    expect(normal).toContain(`${String(open).padStart(4, "0")} `);
+    expect(normal).not.toContain("archived");
+    expect(normal).not.toContain("done");
+    const onlyArchived = run("list", "--archived").stdout.toString();
+    expect(onlyArchived).toContain("archived");
+    expect(onlyArchived).not.toContain("open");
+    expect(onlyArchived).not.toContain("done");
+    const archivedDone = id(add("archived done", "--type", "task", "--task", "J9", "--label", "J9").stdout.toString());
+    expect(run("move", String(archivedDone), "done").exitCode).toBe(0);
+    expect(run("archive", String(archivedDone)).exitCode).toBe(0);
+    const archivedDoneList = run("list", "done", "--archived").stdout.toString();
+    expect(archivedDoneList).toContain(`${String(archivedDone).padStart(4, "0")} `);
+    expect(archivedDoneList).not.toContain(`${String(archived).padStart(4, "0")} `);
+    expect(run("list", "done").stdout.toString()).toContain("done");
+  });
+
+  test("help lists the new fields and commands", () => {
+    const help = run("--help").stdout.toString();
+    for (const text of ["--label", "--topic", "--phase", "--priority", "--lane", "board priority", "board archive", "board unarchive", "board list --archived"]) {
+      expect(help).toContain(text);
+    }
+  });
 });
